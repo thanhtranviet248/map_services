@@ -1,0 +1,183 @@
+name: map-services
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  # ======================= DATA BUILD (one-shot) =======================
+  planetiler:
+    image: ghcr.io/onthegomap/planetiler:latest
+    profiles: ["build"]
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx${PLANETILER_XMX:-8g}"
+    volumes:
+      - ./data:/data
+    command:
+      - --osm-path=/data/osm/region.osm.pbf
+      - --output=/data/tiles/map.mbtiles
+      - --download
+      - --force
+      - --languages=vi,en
+      - --building_merge_z13=true
+
+  # ======================= CORE SERVICES =======================
+  tileserver:
+    <<: *restart
+    image: maptiler/tileserver-gl:latest
+    command: ["--config", "/data/config.json", "--public_url", "${PUBLIC_GATEWAY_URL:-http://localhost:8000}/tiles/"]
+    volumes:
+      - ./tiles:/data
+      - ./data/tiles:/data/mbtiles:ro
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  nominatim:
+    <<: *restart
+    image: mediagis/nominatim:4.5
+    shm_size: 2g
+    environment:
+      PBF_PATH: /osm/region.osm.pbf
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:-nominatim}
+      THREADS: ${NOMINATIM_THREADS:-8}
+      IMPORT_STYLE: full
+      POSTGRES_SHARED_BUFFERS: 2GB
+      POSTGRES_MAINTENANCE_WORK_MEM: 4GB
+      POSTGRES_AUTOVACUUM_WORK_MEM: 1GB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 8GB
+    volumes:
+      - ./data/osm:/osm:ro
+      - nominatim-db:/var/lib/postgresql/16/main
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/status || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 1000
+      start_period: 120s
+
+  valhalla:
+    <<: *restart
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    environment:
+      tile_urls: ""
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: "False"
+      build_transit: "False"
+      serve_tiles: "True"
+      server_threads: ${VALHALLA_THREADS:-4}
+    volumes:
+      - valhalla-data:/custom_files
+      - ./data/osm/region.osm.pbf:/custom_files/region.osm.pbf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8002/status || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 200
+      start_period: 60s
+
+  # ======================= API GATEWAY =======================
+  kong-db:
+    <<: *restart
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kong
+      POSTGRES_DB: kong
+      POSTGRES_PASSWORD: ${KONG_PG_PASSWORD:-kong}
+    volumes:
+      - kong-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kong"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kong-migrations:
+    image: kong:3.9
+    command: sh -c "kong migrations bootstrap || true; kong migrations up --yes && kong migrations finish --yes"
+    environment: &kong-env
+      KONG_DATABASE: postgres
+      KONG_PG_HOST: kong-db
+      KONG_PG_USER: kong
+      KONG_PG_PASSWORD: ${KONG_PG_PASSWORD:-kong}
+      KONG_PG_DATABASE: kong
+    depends_on:
+      kong-db:
+        condition: service_healthy
+
+  kong:
+    <<: *restart
+    image: kong:3.9
+    environment:
+      <<: *kong-env
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_ADMIN_GUI_LISTEN: 0.0.0.0:8002
+      KONG_ADMIN_GUI_URL: http://localhost:8002
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_NGINX_PROXY_PROXY_READ_TIMEOUT: "120s"
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      kong-db:
+        condition: service_healthy
+      kong-migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ======================= CUSTOMER PORTAL =======================
+  portal:
+    <<: *restart
+    build:
+      context: ./portal
+      args:
+        VITE_GATEWAY_URL: ${PUBLIC_GATEWAY_URL:-http://localhost:8000}
+    ports:
+      - "${PORTAL_PORT:-3000}:80"
+    depends_on:
+      - kong
+
+  # ======================= API CONSOLE (quản lý khách hàng & key) =======================
+  console:
+    <<: *restart
+    build: ./console
+    environment:
+      TZ: UTC
+      PORT: 4000
+      PG_HOST: kong-db
+      PG_USER: kong
+      PG_PASSWORD: ${KONG_PG_PASSWORD:-kong}
+      PG_DATABASE: console
+      KONG_ADMIN_URL: http://kong:8001
+      PUBLIC_GATEWAY_URL: ${PUBLIC_GATEWAY_URL:-http://localhost:8000}
+      PUBLIC_CONSOLE_URL: ${PUBLIC_CONSOLE_URL:-http://localhost:4000}
+      CONSOLE_ADMIN_EMAIL: ${CONSOLE_ADMIN_EMAIL:-admin@local}
+      CONSOLE_ADMIN_PASSWORD: ${CONSOLE_ADMIN_PASSWORD:-}
+      CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:-}
+      CONSOLE_LOG_TOKEN: ${CONSOLE_LOG_TOKEN:-}
+      CONSOLE_COOKIE_SECURE: ${CONSOLE_COOKIE_SECURE:-false}
+    ports:
+      - "${CONSOLE_PORT:-4000}:4000"
+    depends_on:
+      kong-db:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+
+volumes:
+  nominatim-db:
+  valhalla-data:
+  kong-db:

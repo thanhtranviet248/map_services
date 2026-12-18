@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MapServices – ví dụ bản đồ, tìm kiếm, chỉ đường</title>
+  <style>
+    html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    .panel { position: absolute; top: 12px; left: 12px; z-index: 1; width: 320px; background: #fff; border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 12px; }
+    .panel input, .panel select, .panel button { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 6px; font: inherit; }
+    .panel ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; }
+    .panel li { padding: 6px; border-bottom: 1px solid #eee; cursor: pointer; } .panel li:hover { background: #f3f4f6; }
+    .err { color: #b91c1c; margin-top: 6px; } .muted { color: #6b7280; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="panel">
+    <strong>Tìm địa điểm</strong>
+    <input id="q" placeholder="VD: Hồ Hoàn Kiếm" />
+    <ul id="results"></ul>
+    <select id="vehicle">
+      <option value="car">Ô tô</option><option value="motorbike">Xe máy</option><option value="truck">Xe tải</option>
+    </select>
+    <div class="muted">Bấm bản đồ để chọn điểm đi rồi điểm đến (2 lần bấm).</div>
+    <div id="info"></div>
+    <div id="err" class="err"></div>
+  </div>
+
+  <!-- 1) Nạp SDK từ Console -->
+  <script src="../sdk.js"></script>
+  <script>
+    // 2) Khởi tạo với API key (key bị giới hạn theo domain đã khai báo trong Console)
+    const params = new URLSearchParams(location.search);
+    MapServices.init({ apiKey: params.get('key') || 'YOUR_API_KEY' });
+
+    const $ = (id) => document.getElementById(id);
+    const showErr = (e) => { $('err').textContent = e.message; };
+
+    MapServices.createMap('map', { center: [105.852, 21.028], zoom: 13 }).then((map) => {
+      let markers = [], points = [], clearRoute = null;
+      const addMarker = (lon, lat, color) => markers.push(new maplibregl.Marker({ color }).setLngLat([lon, lat]).addTo(map));
+
+      // 3) Tìm kiếm (geocoding)
+      let t;
+      $('q').addEventListener('input', () => {
+        clearTimeout(t);
+        t = setTimeout(async () => {
+          const q = $('q').value.trim();
+          if (q.length < 2) return;
+          try {
+            const list = await MapServices.geocode(q, { limit: 6 });
+            $('results').innerHTML = '';
+            list.forEach((p) => {
+              const li = document.createElement('li');
+              li.textContent = p.address;
+              li.onclick = () => { map.flyTo({ center: [p.lon, p.lat], zoom: 16 }); addMarker(p.lon, p.lat, '#16a34a'); };
+              $('results').appendChild(li);
+            });
+          } catch (e) { showErr(e); }
+        }, 300);
+      });
+
+      // 4) Bấm bản đồ: reverse geocoding + chỉ đường
+      map.on('click', async (ev) => {
+        const { lng, lat } = ev.lngLat;
+        $('err').textContent = '';
+        if (points.length === 2) { points = []; markers.forEach((m) => m.remove()); markers = []; clearRoute && clearRoute(); clearRoute = null; }
+        points.push([lng, lat]);
+        addMarker(lng, lat, points.length === 1 ? '#2563eb' : '#dc2626');
+        try {
+          const place = await MapServices.reverse(lat, lng);
+          $('info').textContent = place ? place.address : '';
+          if (points.length === 2) {
+            const [best] = await MapServices.route(points, { vehicle: $('vehicle').value });
+            clearRoute = MapServices.drawRoute(map, best);
+            $('info').textContent = `${best.distance_km.toFixed(1)} km · ${MapServices.formatDuration(best.duration_s)}`;
+          }
+        } catch (e) { showErr(e); }
+      });
+    }).catch(showErr);
+  </script>
+</body>
+</html>

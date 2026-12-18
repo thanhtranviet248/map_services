@@ -1,0 +1,92 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #202124; }
+button { font: inherit; cursor: pointer; }
+input { font: inherit; }
+
+.app { position: relative; height: 100%; }
+.map { position: absolute; inset: 0; }
+
+.panel {
+  position: absolute; top: 12px; left: 12px; bottom: 12px; width: 380px; max-width: calc(100% - 24px);
+  background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.2);
+  display: flex; flex-direction: column; overflow: hidden; z-index: 2;
+}
+.panel header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #eee; }
+.tabs { display: flex; gap: 4px; flex: 1; }
+.tabs button { flex: 1; padding: 8px; border: 0; border-radius: 8px; background: #f1f3f4; }
+.tabs button.on { background: #1a73e8; color: #fff; }
+.link { background: none; border: 0; color: #1a73e8; padding: 4px; }
+
+.error { margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; background: #fce8e6; color: #c5221f; font-size: 14px; cursor: pointer; }
+.hint { color: #5f6368; font-size: 13px; margin: 8px 0; }
+.status { padding: 12px; color: #5f6368; text-align: center; }
+
+.search-panel, .route-panel { padding: 12px; overflow-y: auto; flex: 1; }
+
+/* SearchBox */
+.searchbox { position: relative; display: flex; align-items: center; margin-bottom: 8px; }
+.searchbox input { flex: 1; padding: 10px 32px 10px 12px; border: 1px solid #dadce0; border-radius: 8px; outline: none; }
+.searchbox input:focus { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,.2); }
+.searchbox .badge { width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: #5f6368; color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center; flex: none; }
+.endpoints .searchbox:first-child .badge { background: #188038; }
+.endpoints .searchbox:last-child .badge { background: #d93025; }
+.searchbox .clear { position: absolute; right: 6px; border: 0; background: none; font-size: 20px; color: #5f6368; }
+.searchbox .spinner { position: absolute; right: 10px; width: 16px; height: 16px; border: 2px solid #ddd; border-top-color: #1a73e8; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.suggestions { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin: 4px 0 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); max-height: 340px; overflow-y: auto; }
+.suggestions li { padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; }
+.suggestions li small { color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestions li:hover, .suggestions li.active { background: #f1f3f4; }
+.suggestions li.empty { color: #5f6368; cursor: default; }
+
+.place-card { border: 1px solid #eee; border-radius: 10px; padding: 12px; margin: 8px 0; }
+.place-card h3 { margin: 0 0 4px; font-size: 17px; }
+.place-card p { margin: 0 0 8px; color: #5f6368; font-size: 14px; }
+.place-card code, .pop code { display: block; font-size: 12px; color: #5f6368; margin-bottom: 8px; }
+.place-card button, .keygate button { padding: 8px 14px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; }
+
+/* Route panel */
+.vehicles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.vehicles button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; font-size: 13px; }
+.vehicles button span { font-size: 20px; }
+.vehicles button.on { border-color: #1a73e8; background: #e8f0fe; color: #1a73e8; font-weight: 600; }
+.endpoints { position: relative; }
+.endpoints .swap { position: absolute; right: -6px; top: 26px; z-index: 5; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #dadce0; background: #fff; }
+.endpoints .searchbox input { margin-right: 22px; }
+.options { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 4px 0 8px; }
+.options .hint { width: 100%; margin: 0; }
+.truck { border: 1px solid #dadce0; border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+.truck legend { padding: 0 4px; color: #5f6368; }
+.truck label { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.truck input[type=number] { width: 60px; padding: 3px 4px; border: 1px solid #dadce0; border-radius: 4px; }
+.truck .wide { grid-column: span 1; justify-content: flex-start; }
+.routes { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.route-card { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; text-align: left; padding: 10px 12px; border: 1px solid #dadce0; border-radius: 10px; background: #fff; }
+.route-card b { font-size: 17px; color: #188038; }
+.route-card span { align-self: center; color: #5f6368; }
+.route-card small { grid-column: span 2; color: #5f6368; }
+.route-card.on { border-color: #1a73e8; background: #e8f0fe; }
+.maneuvers { margin: 0; padding: 0 0 0 22px; font-size: 14px; }
+.maneuvers li { padding: 7px 0; border-bottom: 1px solid #f1f3f4; cursor: pointer; }
+.maneuvers li:hover { color: #1a73e8; }
+.maneuvers li small { display: block; color: #5f6368; }
+
+/* Map overlays */
+.pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); color: #fff; font-weight: 700; font-size: 12px; display: grid; place-items: center; cursor: grab; }
+.pin:not(:empty) { line-height: 1; }
+.pop { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pop small { color: #5f6368; }
+.pop.error { color: #c5221f; }
+.pop-actions { display: flex; gap: 6px; }
+.pop-actions button { flex: 1; padding: 6px; border: 1px solid #1a73e8; border-radius: 6px; background: #fff; color: #1a73e8; }
+
+.keygate { height: 100%; display: grid; place-items: center; background: linear-gradient(135deg, #e8f0fe, #fff); }
+.keygate form { width: 360px; padding: 28px; border-radius: 14px; background: #fff; box-shadow: 0 2px 16px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 12px; }
+.keygate h1 { margin: 0; font-size: 22px; }
+.keygate p { margin: 0; color: #5f6368; }
+.keygate input { padding: 10px 12px; border: 1px solid #dadce0; border-radius: 8px; }
+.keygate button:disabled { opacity: .5; }
+
+@media (max-width: 600px) {
+  .panel { top: auto; height: 55%; left: 0; right: 0; bottom: 0; width: 100%; max-width: none; border-radius: 14px 14px 0 0; }
+}

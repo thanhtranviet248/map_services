@@ -1,0 +1,31 @@
+{
+  "options": {
+    "paths": {
+      "root": "/data",
+      "styles": "styles",
+      "fonts": "fonts",
+      "mbtiles": "/data/mbtiles"
+    },
+    "serveAllFonts": true,
+    "serveStaticMaps": true,
+    "maxScaleFactor": 2,
+    "maxSize": 2048,
+    "minRendererPoolSizes": [4, 2, 2],
+    "tileMargin": 0
+  },
+  "styles": {
+    "streets": {
+      "style": "streets/style.json",
+      "serve_rendered": true,
+      "tilejson": {
+        "attribution": "© OpenStreetMap contributors",
+        "bounds": [102.1, 8.1, 117.9, 23.4]
+      }
+    }
+  },
+  "data": {
+    "openmaptiles": {
+      "mbtiles": "map.mbtiles"
+    }
+  }
+}

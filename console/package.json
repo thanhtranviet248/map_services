@@ -1,0 +1,13 @@
+{
+  "name": "map-console-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server/index.mjs",
+  "scripts": { "start": "node server/index.mjs" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

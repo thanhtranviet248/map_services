@@ -1,0 +1,11 @@
+.env
+data/
+tiles/fonts/
+node_modules/
+portal/dist/
+__pycache__/
+*.osm
+*.osm.pbf
+*.mbtiles
+*.tsbuildinfo
+console/web/dist/

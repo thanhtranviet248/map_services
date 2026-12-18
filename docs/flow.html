@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map Services – Sơ đồ luồng hoạt động</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--ink2:#475569;--line:#e2e8f0;--acc:#2563eb;
+--usr:#047857;--usr-bg:#ecfdf5;--usr-bd:#a7f3d0;--it:#1d4ed8;--it-bg:#eff6ff;--it-bd:#bfdbfe;
+--warn:#b45309;--warn-bg:#fffbeb;--bad:#b91c1c;--bad-bg:#fef2f2}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:22px 24px 14px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+h1{font-size:28px;margin:0 0 4px}
+h2{font-size:24px;margin:0 0 6px}
+h3{font-size:18px;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink2)}
+.seg button.on{background:var(--acc);color:#fff}
+nav#nav{position:sticky;top:0;z-index:20;background:rgba(248,250,252,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav#nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px 24px}
+nav#nav a{white-space:nowrap;text-decoration:none;color:var(--ink2);font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff}
+nav#nav a.on{background:var(--acc);border-color:var(--acc);color:#fff}
+section{padding:34px 0;border-bottom:1px solid var(--line);scroll-margin-top:50px}
+main>section:nth-of-type(even),#flows>section:nth-child(odd){background:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.usr,.it{border-radius:10px;padding:10px 14px;margin:8px 0;font-size:15px}
+.usr{background:var(--usr-bg);border:1px solid var(--usr-bd)}
+.it{background:var(--it-bg);border:1px solid var(--it-bd)}
+.usr b.tag,.it b.tag{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.usr b.tag{color:var(--usr)}.it b.tag{color:var(--it)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f1f5f9;border:1px solid var(--line);border-radius:5px;padding:0 4px}
+body.mode-user .it,body.mode-user .it-c{display:none}
+body.mode-it .usr,body.mode-it .usr-c{display:none}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:15px}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{background:#f1f5f9;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink2)}
+th.usr-c{background:var(--usr-bg);color:var(--usr)}th.it-c{background:var(--it-bg);color:var(--it)}
+.filter{padding:8px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;width:320px;max-width:100%;margin:8px 0 12px}
+#ovBox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;overflow-x:auto}
+#ovSvg{width:100%;min-width:900px;height:auto;display:block}
+#ovSvg .node{cursor:pointer}
+#ovSvg .node:hover rect{filter:drop-shadow(0 3px 8px rgba(37,99,235,.35))}
+.comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:18px}
+.comp.hl{outline:3px solid var(--acc);outline-offset:2px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--ink2);margin:10px 4px}
+.legend i{display:inline-block;width:28px;height:0;border-top:3px solid #334155;vertical-align:middle;margin-right:6px}
+.legend i.d{border-top:3px dashed #94a3b8}
+.jour{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.jour a{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.jour a:hover{border-color:var(--acc)}
+.jour a b{display:block;font-size:16px}.jour a span{color:var(--ink2);font-size:14px}
+.fhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.play{border:1px solid var(--acc);background:#fff;color:var(--acc);border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.play.on{background:var(--acc);color:#fff}
+.hint{color:var(--ink2);font-size:14px;margin:4px 0 12px}
+.fgwrap{position:relative;margin-top:14px}
+.fg{display:grid;column-gap:14px;row-gap:28px;position:relative;z-index:1}
+.lane-h{font-weight:700;font-size:14px;text-align:center;padding:8px;border-radius:8px;background:#f1f5f9;color:#334155;border:1px solid var(--line)}
+.lane-h.exh{background:#fff;text-align:left}
+.box{background:#fff;border:2px solid #334155;border-radius:12px;padding:10px 12px;cursor:pointer;align-self:center;font-size:15px;font-weight:600;transition:box-shadow .15s,transform .15s}
+.box .n{display:inline-block;min-width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#334155;color:#fff;font-size:13px;margin-right:6px}
+.box.dec{border-style:dashed;border-color:var(--warn);background:var(--warn-bg)}
+.box.dec .n{background:var(--warn)}
+.box.ok{border-color:#047857;background:var(--usr-bg)}.box.ok .n{background:#047857}
+.box .no{display:block;margin-top:6px;font-size:13px;color:var(--bad)}
+.box .yes{display:block;margin-top:4px;font-size:13px;color:#047857}
+.box.act,.exp.act{box-shadow:0 0 0 4px rgba(37,99,235,.35)}
+.box.act{transform:scale(1.03)}
+.exp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;cursor:pointer}
+.exp .et{font-weight:700;font-size:15px}
+.exp .usr,.exp .it{font-size:14px;padding:6px 10px;margin:6px 0}
+.fsum{margin-top:12px}
+svg.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+@media(max-width:900px){
+ .grid2{grid-template-columns:1fr}
+ .fg{display:block}
+ .fg .lane-h{display:none}
+ .fg .box{margin:16px 0 6px}
+ .fg .box::before{content:attr(data-lane);display:block;font-size:12px;color:var(--ink2);text-transform:uppercase}
+ svg.arrows{display:none}
+}
+footer{padding:26px 0;color:var(--ink2);font-size:14px}
+[hidden]{display:none!important}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 12px}
+nav#nav .subnav{padding-top:0}nav#nav .subnav:empty{display:none}
+nav#nav .subnav a{font-size:12.5px;background:#f1f5f9}nav#nav .subnav a.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pipe{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:12px 0}
+.chip0,.pipe button{display:flex;flex-direction:column;justify-content:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;text-align:left;color:var(--ink)}
+.pipe button{cursor:pointer}.pipe button:hover,.pipe button.on{border-color:var(--acc);background:#eff6ff}
+.chip0 small,.pipe button small{font-weight:400;color:var(--ink2);font-size:12px}
+.pipe .arr{align-self:center;color:var(--ink2);font-size:18px}
+.stage{display:grid;grid-template-columns:44px 1fr;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:12px 0;scroll-margin-top:110px;transition:box-shadow .2s,border-color .2s}
+.stage.hl{border-color:var(--acc);box-shadow:0 0 0 3px #bfdbfe}
+.stage .num{width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.stage h3{margin:4px 0 2px}.stage .meta{color:var(--ink2);font-size:13px}
+.story h2{margin-top:6px}.story details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:8px 0}
+.story summary{cursor:pointer;font-weight:600}
+.callout{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 16px;margin:12px 0;font-size:15px}
+.links2{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}.links2 a{font-size:13px}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>🗺️ Map Services – Hệ thống hoạt động như thế nào?</h1>
+  <p class="sub">Bản đồ nền + tìm địa chỉ + chỉ đường, cung cấp cho khách qua API key. Mỗi phần có 2 cách giải thích: <b style="color:var(--usr)">🟢 Người dùng (non‑IT)</b> và <b style="color:var(--it)">🔵 Kỹ thuật (IT)</b>.</p>
+  <div class="bar">
+   <div class="seg" id="modeSeg" role="group" aria-label="Chế độ giải thích">
+    <button data-m="both" class="on">Hiện cả hai</button>
+    <button data-m="user">🟢 Chỉ non‑IT</button>
+    <button data-m="it">🔵 Chỉ IT</button>
+   </div>
+   <span class="sub" style="font-size:14px">Mẹo: bấm vào từng ô trong sơ đồ để xem giải thích của ô đó.</span>
+  </div>
+ </div>
+</header>
+<nav id="nav"><div class="wrap"><a href="#tom-tat" data-p="tom-tat">1. Tóm tắt</a><a href="#so-do" data-p="so-do">2. Sơ đồ tổng thể</a><a href="#luong:f-key" data-p="luong">3. Các luồng</a><a href="#du-lieu:map" data-p="du-lieu">4. Chi tiết xử lý dữ liệu</a></div><div class="wrap subnav" id="subnav"></div></nav>
+<main>
+<section id="intro" data-page="tom-tat"><div class="wrap">
+ <h2>1. Tóm tắt</h2>
+ <div class="grid2" style="margin-top:12px">
+  <div class="card">
+   <h3>Dự án này làm gì?</h3>
+   <div class="usr"><b class="tag">🟢 Non‑IT</b>Chúng ta tự vận hành một “Google Maps thu nhỏ” cho Việt Nam: hiển thị bản đồ, gõ địa chỉ để tìm, bấm lên bản đồ để biết địa chỉ, và chỉ đường cho ô tô, xe máy, xe tải… Khách hàng (doanh nghiệp) được cấp một <b>API key</b> – giống thẻ thành viên – để gắn các tính năng này vào website của họ. Mỗi thẻ có gói cước, giới hạn số lần dùng, và chỉ dùng được trên tên miền đã đăng ký.</div>
+   <div class="it"><b class="tag">🔵 IT</b>Docker Compose gồm: <code>tileserver</code> (vector tiles MBTiles build bằng Planetiler từ OSM Geofabrik), <code>nominatim</code> (geocoding/reverse), <code>valhalla</code> (routing), <code>kong</code> (API Gateway :8000, DB Postgres), <code>console</code> (Node.js :4000 – quản lý khách hàng/key/usage, đồng bộ sang Kong Admin API :8001), <code>portal</code> demo (:3000). Khách gọi qua gateway kèm <code>apikey</code>; Kong xác thực key-auth, rate-limit theo gói, kiểm tra Origin, ghi log về console.</div>
+  </div>
+  <div class="card">
+   <h3>Hình dung như một “tòa nhà dịch vụ”</h3>
+   <table><thead><tr><th>Thành phần</th><th>Giống như…</th></tr></thead><tbody>
+    <tr><td>API key</td><td>Thẻ ra vào của khách</td></tr>
+    <tr><td>Kong Gateway :8000</td><td>Bảo vệ ở cửa: kiểm tra thẻ, đếm lượt, chặn người lạ</td></tr>
+    <tr><td>Tileserver</td><td>Phòng in bản đồ, cắt sẵn thành từng mảnh</td></tr>
+    <tr><td>Nominatim</td><td>Phòng tra cứu danh bạ địa chỉ</td></tr>
+    <tr><td>Valhalla</td><td>Phòng điều phối tìm đường đi</td></tr>
+    <tr><td>Console :4000</td><td>Văn phòng quản lý: cấp thẻ, đổi gói, xem thống kê</td></tr>
+    <tr><td>Portal / website khách</td><td>Cửa hàng của khách, nơi người dùng cuối thấy bản đồ</td></tr>
+    <tr><td>Dữ liệu OSM (Geofabrik)</td><td>Nguyên liệu: bản đồ gốc của cả nước</td></tr>
+   </tbody></table>
+  </div>
+ </div>
+ <div class="card" style="margin-top:16px">
+  <h3>Điều quan trọng nhất cần hiểu: một file dữ liệu → chế biến 3 lần</h3>
+  <div class="pipe">
+   <span class="chip0">📦 vietnam-latest.osm.pbf<small>~336 MB, tải từ Geofabrik</small></span><span class="arr">→</span>
+   <span class="chip0">🗺️ map.mbtiles<small>Planetiler cắt sẵn ~380 MB</small></span>
+   <span class="chip0">📖 CSDL Nominatim<small>PostGIS, import 1–3 giờ</small></span>
+   <span class="chip0">🛣️ Đồ thị Valhalla<small>build 20–60 phút</small></span>
+  </div>
+  <div class="pair">
+   <div class="usr"><b class="tag">🟢 Non‑IT</b>File OSM tải về giống như <b>một bao gạo sống</b>: đủ chất nhưng chưa ăn được ngay. Mỗi dịch vụ phải “nấu” nó theo một cách riêng: Planetiler cắt thành hàng triệu mảnh bản đồ nhỏ để vẽ, Nominatim lập danh bạ địa chỉ để tra, Valhalla dựng mạng lưới đường để tính đường đi. Việc nấu làm <b>một lần trước</b>, nên khi khách dùng thì trả lời rất nhanh. Vì vậy bản đồ <b>không hiển thị ngay</b> từ file gốc mà phải qua Planetiler rồi Tileserver.</div>
+   <div class="it"><b class="tag">🔵 IT</b>File <code>.osm.pbf</code> là dữ liệu thô (node/way/relation, nén protobuf), không có index theo vị trí hay theo tên. Ba bước tiền xử lý tạo ra ba cấu trúc tra cứu: MBTiles (SQLite chứa MVT gzip, khóa z/x/y), PostGIS <code>placex</code> + chỉ mục tìm kiếm, và graph tiles của Valhalla (3 cấp). Lúc chạy, mỗi request chỉ còn là một lần tra index: O(1) với tile, tra chỉ mục với geocoding, A* trên đồ thị có sẵn với routing. Dữ liệu là ảnh chụp tĩnh: cập nhật OSM thì phải chế biến lại cả ba.</div>
+  </div>
+  <p class="hint" style="margin-top:10px">Xem chi tiết từng bước ở trang <a href="#du-lieu:map">4. Chi tiết xử lý dữ liệu</a>.</p>
+ </div>
+ <h3 style="margin:22px 0 10px">5 luồng chính của hệ thống</h3>
+ <div id="sumFlows" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px"></div>
+</div></section>
+
+<section id="overview" data-page="so-do"><div class="wrap">
+ <h2>2. Sơ đồ tổng thể</h2>
+ <p class="sub">Bấm vào một khối để xem giải thích chi tiết bên dưới.</p>
+ <div class="legend"><span><i></i>Đường đi của yêu cầu chính</span><span><i class="d"></i>Quản trị / ghi log / nạp dữ liệu</span></div>
+ <div id="ovBox"><svg id="ovSvg" viewBox="0 0 1240 760" role="img" aria-label="Sơ đồ tổng thể hệ thống"></svg></div>
+ <div class="comps" id="comps"></div>
+</div></section>
+
+<section id="journey" data-page="luong"><div class="wrap">
+ <h2>3. Các luồng – chọn một luồng để xem</h2>
+ <p class="sub">Mỗi luồng là một sơ đồ dạng “làn bơi”: mỗi cột là một bên tham gia, đọc từ trên xuống dưới.</p>
+ <div class="jour" id="jour" style="margin-top:14px"></div>
+</div></section>
+
+<div id="flows" data-page="luong"></div>
+
+<section id="ops" data-page="luong" data-flow="f-key"><div class="wrap">
+ <h2>Các thao tác quản lý key trên Console</h2>
+ <p class="sub">Làm trên Console :4000 (admin hoặc khách tự phục vụ). Console tự đồng bộ sang Kong.</p>
+ <div id="opsT" style="margin-top:12px"></div>
+</div></section>
+
+<section id="tiers" data-page="tom-tat"><div class="wrap">
+ <h2>Gói cước (giới hạn số yêu cầu mỗi phút)</h2>
+ <div id="tierT" style="margin-top:12px"></div>
+ <div class="usr"><b class="tag">🟢 Non‑IT</b>Gói càng cao thì dùng càng nhiều mỗi phút. Bản đồ cần nhiều lượt nhất vì mỗi lần kéo/zoom tải hàng chục “mảnh” bản đồ; chỉ đường tốn nhiều công tính toán nhất nên giới hạn thấp nhất. Vượt giới hạn thì phải chờ sang phút kế tiếp.</div>
+ <div class="it"><b class="tag">🔵 IT</b>Plugin <code>rate-limiting</code> gắn theo consumer × service, cửa sổ theo phút. Vượt → <code>429</code> kèm header <code>RateLimit-*</code> / <code>Retry-After</code>. Đổi gói trên Console → console gọi Kong Admin API cập nhật plugin của consumer.</div>
+</div></section>
+
+<section id="errors" data-page="luong" data-flow="f-guard"><div class="wrap">
+ <h2>Gặp lỗi thì xem ở đâu? (mã lỗi gateway)</h2>
+ <input class="filter" id="errF" placeholder="Lọc lỗi, ví dụ: 403, 429, bản đồ trắng…">
+ <div id="errT"></div>
+</div></section>
+
+<section id="glossary" data-page="tom-tat"><div class="wrap">
+ <h2>Từ điển thuật ngữ</h2>
+ <input class="filter" id="gloF" placeholder="Lọc thuật ngữ…">
+ <div id="gloT"></div>
+</div></section>
+<div id="stories" data-page="du-lieu"></div>
+</main>
+<footer><div class="wrap">Tài liệu nội bộ dự án map_services · Console :4000 · Gateway :8000 · Portal demo :3000 · Kong Admin chỉ mở trên 127.0.0.1:8001/8002.</div></footer>
+
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const both = (u, i) => `<div class="pair"><div class="usr"><b class="tag">🟢 Non‑IT</b>${u}</div><div class="it"><b class="tag">🔵 IT</b>${i}</div></div>`;
+
+/* ---------- Overview ---------- */
+const NODES = [
+ {id:'user',x:40,y:70,w:200,h:70,t:'👤 Người dùng cuối',s:'xem bản đồ, tìm đường',c:'#ecfdf5',b:'#047857'},
+ {id:'client',x:330,y:70,w:240,h:70,t:'🌐 Website khách',s:'SDK JS + API key',c:'#ecfdf5',b:'#047857'},
+ {id:'portal',x:40,y:200,w:200,h:64,t:'🧪 Portal demo :3000',s:'ví dụ mẫu',c:'#ecfdf5',b:'#047857'},
+ {id:'gw',x:660,y:60,w:240,h:90,t:'🛡️ Kong Gateway :8000',s:'key · lượt · domain · log',c:'#eff6ff',b:'#1d4ed8'},
+ {id:'tiles',x:990,y:250,w:210,h:64,t:'🧩 Tileserver',s:'/tiles',c:'#fff',b:'#334155'},
+ {id:'geo',x:990,y:350,w:210,h:64,t:'🔎 Nominatim',s:'/geocoding',c:'#fff',b:'#334155'},
+ {id:'route',x:990,y:450,w:210,h:64,t:'🧭 Valhalla',s:'/routing',c:'#fff',b:'#334155'},
+ {id:'admin',x:40,y:420,w:200,h:64,t:'🧑‍💼 Admin / Khách',s:'đăng nhập Console',c:'#fffbeb',b:'#b45309'},
+ {id:'console',x:330,y:410,w:240,h:84,t:'🖥️ Console :4000',s:'khách hàng · key · thống kê',c:'#fffbeb',b:'#b45309'},
+ {id:'pg',x:660,y:580,w:240,h:70,t:'🗄️ PostgreSQL',s:'DB kong + DB console',c:'#fff',b:'#334155'},
+ {id:'osm',x:990,y:640,w:210,h:70,t:'📦 Dữ liệu OSM',s:'Geofabrik .pbf',c:'#fff',b:'#334155'}
+];
+const EDGES = [
+ ['user','client','dùng',0],['client','gw','gọi API + apikey',0],['portal','gw','',0],
+ ['gw','tiles','',0],['gw','geo','',0],['gw','route','',0],
+ ['admin','console','quản lý',0],['console','gw','Admin API :8001',1],
+ ['gw','console','http-log',1],['console','pg','',1],['gw','pg','',1],
+ ['osm','tiles','',1],['osm','geo','',1],['osm','route','',1]
+];
+const COMP = {
+ user:{u:'Người dân / nhân viên dùng website của khách hàng: xem bản đồ, gõ địa chỉ, bấm “chỉ đường”. Họ không cần biết gì về API key.',i:'Trình duyệt chạy MapLibre GL + SDK do website khách nhúng. Request đi thẳng từ trình duyệt tới gateway, nên header <code>Origin</code>/<code>Referer</code> chính là tên miền website khách.'},
+ client:{u:'Trang web của doanh nghiệp đã mua dịch vụ. Họ dán vài dòng code + API key là có bản đồ, tìm kiếm và chỉ đường.',i:'Nhúng <code>/sdk.js</code> từ Console, gọi <code>MapServices.init({key, gateway})</code>, rồi <code>createMap / geocode / reverse / route / drawRoute</code>. <code>transformRequest</code> tự gắn <code>apikey</code> vào mọi URL gateway (style, tiles, glyphs).'},
+ portal:{u:'Website mẫu do chúng ta làm sẵn để trình diễn: tìm kiếm, bấm bản đồ, chỉ đường cho nhiều loại xe.',i:'Vite + React + TS + MapLibre, chạy trên nginx (3000→80). Dùng một API key demo, gọi gateway giống hệt khách thật.'},
+ gw:{u:'“Bảo vệ ở cửa”. Mọi yêu cầu đều phải qua đây: kiểm tra thẻ (API key) có thật không, còn bật không, có đúng website được phép không, đã dùng quá số lượt chưa – rồi mới cho vào phòng dịch vụ.',i:'Routes: <code>/tiles</code>→tileserver:8080, <code>/geocoding</code>→nominatim:8080, <code>/routing</code>→valhalla:8002. Plugin theo thứ tự: correlation-id → cors → key-auth (<code>apikey</code>/<code>x-api-key</code>) → request-size-limiting (routing, 1 MB) → rate-limiting → post-function origin guard → http-log về console.'},
+ tiles:{u:'Cắt sẵn bản đồ Việt Nam thành rất nhiều “mảnh ghép” nhỏ. Khi bạn kéo hoặc phóng to, trình duyệt chỉ tải đúng những mảnh đang nhìn thấy.',i:'Phục vụ vector tiles (MVT) từ MBTiles do Planetiler build từ <code>.osm.pbf</code>, kèm style JSON, fonts (glyphs), sprites. Tile dạng <code>{z}/{x}/{y}.pbf</code>.'},
+ geo:{u:'Cuốn danh bạ địa chỉ khổng lồ: gõ “Hồ Gươm” → ra vị trí; bấm một điểm trên bản đồ → ra địa chỉ.',i:'Nominatim (PostgreSQL + PostGIS) import từ OSM. API <code>/search</code>, <code>/reverse</code>, <code>/lookup</code>, <code>/status</code> qua <code>/geocoding</code>. Import lần đầu 1–3 giờ.'},
+ route:{u:'Bộ tính đường đi: biết đường một chiều, cao tốc, đường cấm xe tải… và tính lộ trình phù hợp từng loại xe, kèm thời gian và quãng đường.',i:'Valhalla với graph tiles build từ <code>.pbf</code> (20–60 phút). <code>POST /routing/route</code>, costing: auto, motor_scooter, truck, bus, bicycle, pedestrian. Trả shape polyline6 + maneuvers.'},
+ admin:{u:'Admin (người vận hành) quản lý toàn bộ khách hàng. Khách hàng có tài khoản riêng để tự tạo/thu hồi key, khai báo website và xem mình đã dùng bao nhiêu.',i:'Hai vai trò: <code>admin</code> (<code>/api/admin/*</code>) và khách (<code>/api/me/*</code>). Đăng nhập qua <code>/api/auth/*</code>, cookie phiên <code>mc_session</code> ký HMAC, hạn 12 giờ.'},
+ console:{u:'“Văn phòng quản lý” có giao diện web: tạo khách hàng, cấp key, đổi gói cước, giới hạn website, xem biểu đồ lượt dùng, đọc tài liệu SDK.',i:'Node.js server + web SPA. Thay đổi key được ghi DB rồi đồng bộ sang Kong Admin API (consumer, credential key-auth với tags <code>map-console</code>, <code>key-&lt;id&gt;</code>, <code>origin:&lt;o&gt;</code>, <code>disabled</code>; rate-limiting theo gói). Nhận log tại <code>/internal/kong-log</code>.'},
+ pg:{u:'Kho lưu trữ: danh sách khách hàng, các key, số lượt dùng theo giờ, nhật ký thao tác.',i:'Postgres chứa DB <code>kong</code> (cấu hình gateway) và DB của console: bảng <code>customers</code>, <code>users</code>, <code>api_keys</code>, <code>usage_hourly</code>, <code>audit_log</code>. Mật khẩu lấy từ <code>.env</code> (phải đổi trước khi public).'},
+ osm:{u:'Bản đồ gốc miễn phí của cộng đồng thế giới, tải về một lần cho Việt Nam rồi “chế biến” ra 3 dạng cho 3 dịch vụ.',i:'<code>download-data.sh</code> tải <code>.osm.pbf</code> Việt Nam từ Geofabrik. Dùng chung cho Planetiler → MBTiles, Nominatim import, Valhalla build. Cập nhật dữ liệu = tải lại + build lại.'}
+};
+function renderOverview(){
+ const svg = document.getElementById('ovSvg'), N = {};
+ NODES.forEach(n => N[n.id] = n);
+ let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#334155"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#94a3b8"/></marker></defs>`;
+ const reg = [[20,30,580,260,'PHÍA KHÁCH HÀNG','#047857'],[20,380,580,140,'QUẢN TRỊ','#b45309'],[960,220,260,320,'DỊCH VỤ BẢN ĐỒ','#334155']];
+ reg.forEach(r => h += `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="16" fill="none" stroke="${r[5]}" stroke-dasharray="6 6" opacity=".5"/><text x="${r[0]+14}" y="${r[1]+22}" font-size="13" font-weight="700" fill="${r[5]}">${r[4]}</text>`);
+ const ctr = n => [n.x+n.w/2, n.y+n.h/2];
+ const port = (a, b) => { const [ax,ay] = ctr(a), [bx,by] = ctr(b), dx = bx-ax, dy = by-ay;
+  if (Math.abs(dx)/(a.w/2) > Math.abs(dy)/(a.h/2)) return [ax+Math.sign(dx)*a.w/2, ay, 'h'];
+  return [ax, ay+Math.sign(dy)*a.h/2, 'v']; };
+ EDGES.forEach(([f,t,l,d]) => { const a = N[f], b = N[t], [x1,y1,o1] = port(a,b), [x2,y2,o2] = port(b,a);
+  const c1 = o1==='h' ? `${(x1+x2)/2},${y1}` : `${x1},${(y1+y2)/2}`, c2 = o2==='h' ? `${(x1+x2)/2},${y2}` : `${x2},${(y1+y2)/2}`;
+  h += `<path d="M${x1},${y1} C${c1} ${c2} ${x2},${y2}" fill="none" stroke="${d?'#94a3b8':'#334155'}" stroke-width="${d?2:2.5}" ${d?'stroke-dasharray="7 6"':''} marker-end="url(#${d?'ahd':'ah'})"/>`;
+  if (l) h += `<text x="${(x1+x2)/2}" y="${(y1+y2)/2-6}" text-anchor="middle" font-size="12.5" fill="#475569" paint-order="stroke" stroke="#fff" stroke-width="4">${l}</text>`; });
+ NODES.forEach(n => h += `<g class="node" data-id="${n.id}" tabindex="0"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${n.c}" stroke="${n.b}" stroke-width="2"/><text x="${n.x+n.w/2}" y="${n.y+n.h/2-4}" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">${n.t}</text><text x="${n.x+n.w/2}" y="${n.y+n.h/2+16}" text-anchor="middle" font-size="12.5" fill="#475569">${n.s}</text></g>`);
+ svg.innerHTML = h;
+ svg.querySelectorAll('.node').forEach(g => { const go = () => {
+   document.querySelectorAll('.comp.hl').forEach(e => e.classList.remove('hl'));
+   const c = document.getElementById('comp-'+g.dataset.id); c.classList.add('hl'); c.scrollIntoView({behavior:'smooth',block:'center'}); };
+  g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+ document.getElementById('comps').innerHTML = NODES.map(n => `<div class="card comp" id="comp-${n.id}"><h3>${n.t}</h3>${both(COMP[n.id].u, COMP[n.id].i)}</div>`).join('');
+}
+
+/* ---------- Flows ---------- */
+const FLOWS = [
+{id:'f-key',title:'Cấp API key cho khách hàng',short:'Từ lúc có khách mới đến lúc khách cầm key',
+ lanes:['Admin / Khách','Console :4000','PostgreSQL','Kong Admin :8001'],
+ sum:{u:'Admin tạo hồ sơ khách và tài khoản đăng nhập. Sau đó khách (hoặc admin) bấm “Tạo key”, chọn website được phép. Key hiện ra ngay kèm đoạn code mẫu để sao chép – giống nhận thẻ ra vào mới. Về sau vẫn xem lại / sao chép lại được trong Console (danh sách hiển thị dạng che bớt).',i:'Console ghi <code>customers / users / api_keys</code> rồi gọi Kong Admin API tạo consumer + credential key-auth (tags origin / disabled) + plugin rate-limiting theo gói. Thao tác được ghi <code>audit_log</code>.'},
+ steps:[
+ {l:0,t:'Đăng nhập Console',u:'Admin vào trang quản lý bằng email và mật khẩu.',i:'<code>POST /api/auth/login</code> → kiểm tra hash mật khẩu → set cookie <code>mc_session</code> (HMAC, 12h).'},
+ {l:1,t:'Tạo khách hàng + chọn gói',u:'Nhập tên công ty, chọn gói free / basic / pro, tạo tài khoản đăng nhập cho khách.',i:'<code>/api/admin/customers</code> (+ user cho khách). Gói (tier) lưu ở <code>customers</code>. Đồng thời Console tạo luôn <b>consumer</b> trên Kong (PUT, tags <code>customer</code>, <code>map-console</code>) và gắn 3 plugin rate-limiting theo gói (tiles / geocoding / routing).'},
+ {l:2,t:'Lưu hồ sơ',u:'Thông tin khách được lưu lại để quản lý về sau.',i:'INSERT <code>customers</code>, <code>users</code>; ghi <code>audit_log</code>.'},
+ {l:1,t:'Bấm “Tạo key” + nhập website',u:'Đặt tên key và các tên miền được dùng, ví dụ <code>*.congtyabc.vn</code>. Để trống = dùng ở đâu cũng được (không khuyến khích).',i:'<code>/api/me/keys</code> (khách) hoặc API admin tương ứng, body có danh sách origins. Server kiểm tra số key tối đa (<code>MAX_KEYS_PER_CUSTOMER</code>), chuẩn hóa origins (chữ thường, bỏ <code>https://</code> và đường dẫn, kiểm tra định dạng, bỏ trùng, tối đa 30), rồi sinh key <code>mk_</code> + 24 byte ngẫu nhiên (base64url, 35 ký tự, 192 bit) và INSERT vào <code>api_keys</code>.'},
+ {l:3,t:'Đồng bộ sang Gateway',u:'Hệ thống tự báo cho “bảo vệ ở cửa” biết có thẻ mới, kèm giới hạn và website hợp lệ.',i:'Kong Admin: consumer → credential key-auth với tags <code>map-console</code>, <code>key-&lt;id&gt;</code>, <code>origin:&lt;o&gt;</code>. Nếu Kong báo lỗi, Console <b>xóa lại dòng vừa ghi</b> trong <code>api_keys</code> (rollback) để hai bên không lệch nhau; thành công thì ghi <code>audit_log</code>.'},
+ {l:0,t:'Nhận key, sao chép vào website',k:'ok',u:'Key hiện ra ngay kèm đoạn code mẫu. Sao chép và dán vào website. Sau này quên vẫn vào Console bấm “hiện” / “sao chép” được. Hãy giữ key như mật khẩu: lộ thì đổi key (rotate) hoặc thu hồi.',i:'Response trả <code>key</code> đầy đủ + <code>key_masked</code> (7 ký tự đầu … 4 ký tự cuối). Key lưu dạng rõ trong DB nên danh sách hiển thị bản che, có nút hiện / sao chép. Modal tạo key có snippet SDK.'}
+ ]},
+{id:'f-map',title:'Hiển thị bản đồ',short:'Người dùng mở trang có bản đồ',
+ lanes:['Người dùng','Trình duyệt + SDK','Kong :8000','Tileserver'],
+ sum:{u:'Bản đồ không phải một bức ảnh lớn, mà là nhiều mảnh nhỏ. Mỗi lần kéo/zoom, trình duyệt xin thêm mảnh mới qua gateway, lần nào cũng kèm API key.',i:'SDK tạo MapLibre map với style từ <code>/tiles</code>; <code>transformRequest</code> gắn <code>apikey</code> vào style, tiles, glyphs, sprites. Mỗi tile là 1 request, tính vào hạn mức tiles.'},
+ steps:[
+ {l:0,t:'Mở trang web',u:'Người dùng vào website của khách hàng.',i:'Trang tải <code>sdk.js</code> + MapLibre GL.'},
+ {l:1,t:'SDK khởi tạo bản đồ',u:'Đoạn code của khách “bật” bản đồ lên với API key.',i:'<code>MapServices.init({key, gateway})</code> → <code>createMap(el)</code>; transformRequest thêm <code>apikey</code>.'},
+ {l:2,t:'Gateway kiểm tra',k:'d',no:'Không đạt → 401 / 403 / 429',u:'Bảo vệ kiểm tra thẻ, website và số lượt (chi tiết ở luồng 8).',i:'key-auth → rate-limiting (tiles) → origin guard.'},
+ {l:3,t:'Trả style + mảnh bản đồ',u:'Phòng bản đồ gửi về các mảnh đúng vị trí và mức zoom. Các mảnh này đã được <b>Planetiler cắt sẵn từ trước</b> (lúc dựng hệ thống), nên lúc này chỉ việc lấy ra, không phải vẽ gì cả. Xem <a href="#du-lieu:map">câu chuyện dữ liệu bản đồ</a>.',i:'Tileserver trả style JSON, rồi <code>{z}/{x}/{y}.pbf</code>, fonts, sprites.'},
+ {l:1,t:'Vẽ bản đồ',u:'Trình duyệt ghép các mảnh thành bản đồ hoàn chỉnh.',i:'MapLibre render WebGL từ vector tiles.'},
+ {l:0,t:'Thấy bản đồ, kéo / zoom',k:'ok',u:'Kéo hay phóng to thì lặp lại từ bước 3 cho các mảnh mới.',i:'Mỗi khung nhìn mới phát sinh thêm request tile → tăng thống kê.'}
+ ]},
+{id:'f-geo',title:'Tìm địa chỉ & bấm bản đồ ra địa chỉ',short:'Geocoding và reverse geocoding',
+ lanes:['Người dùng','Trình duyệt + SDK','Kong :8000','Nominatim'],
+ sum:{u:'Gõ tên địa điểm → hệ thống gợi ý danh sách → chọn một kết quả, bản đồ bay tới đó. Ngược lại, bấm một điểm trên bản đồ → hiện địa chỉ của điểm đó.',i:'<code>geocode(q)</code> → <code>GET /geocoding/search</code>; <code>reverse(lat, lon)</code> → <code>GET /geocoding/reverse</code> (format jsonv2). Portal debounce khi gõ để giảm số request.'},
+ steps:[
+ {l:0,t:'Gõ “Hồ Gươm” / bấm bản đồ',u:'Người dùng gõ từ khoá vào ô tìm kiếm hoặc bấm một điểm.',i:'Input có debounce; click lấy <code>lngLat</code>.'},
+ {l:1,t:'SDK gửi yêu cầu',u:'Website hỏi máy chủ: “địa điểm này ở đâu?”',i:'<code>MapServices.geocode(q)</code> hoặc <code>reverse(lat, lon)</code> kèm <code>apikey</code>.'},
+ {l:2,t:'Gateway kiểm tra',k:'d',no:'Không đạt → 401 / 403 / 429',u:'Kiểm tra thẻ, website, số lượt (gói free: 30 lượt/phút).',i:'key-auth → rate-limiting (geocoding) → origin guard.'},
+ {l:3,t:'Tra cứu danh bạ',u:'Tìm trong cơ sở dữ liệu địa chỉ cả nước. Danh bạ này đã được lập sẵn từ file OSM (mất 1–3 giờ lúc import), nên tra rất nhanh.',i:'Nominatim search / reverse trên PostGIS.'},
+ {l:1,t:'Hiện gợi ý / địa chỉ',u:'Trang hiện các gợi ý; chọn một cái thì bản đồ bay tới và cắm ghim.',i:'JSON có <code>display_name</code>, <code>lat</code>, <code>lon</code> → <code>map.flyTo</code> + marker.'},
+ {l:0,t:'Thấy kết quả',k:'ok',u:'Không có kết quả: thử viết có dấu, thêm quận / thành phố.',i:'Không tìm thấy = mảng rỗng <code>[]</code> với HTTP 200, không phải lỗi.'}
+ ]},
+{id:'f-route',title:'Chỉ đường theo loại xe',short:'Ô tô, xe máy, xe tải, xe buýt, xe đạp, đi bộ',
+ lanes:['Người dùng','Trình duyệt + SDK','Kong :8000','Valhalla'],
+ sum:{u:'Chọn điểm đi, điểm đến và loại xe. Hệ thống tính lộ trình phù hợp (xe máy tránh cao tốc, xe tải đi đường cho phép) rồi vẽ lên bản đồ kèm số km và thời gian.',i:'<code>route({from, to, vehicle})</code> → <code>POST /routing/route</code>. Loại xe → costing: car→auto, motorbike→motor_scooter (use_highways 0, top_speed 60), truck, bus, bicycle, pedestrian. Body ≤ 1 MB.'},
+ steps:[
+ {l:0,t:'Chọn điểm đi, đến, loại xe',u:'Ví dụ: từ nhà đến cơ quan, đi xe máy.',i:'Toạ độ lấy từ geocode hoặc click bản đồ.'},
+ {l:1,t:'SDK đóng gói yêu cầu',u:'Website chuyển loại xe thành “luật đi đường” tương ứng.',i:'Body JSON: <code>locations</code>, <code>costing</code>, <code>costing_options</code>, ngôn ngữ chỉ dẫn tiếng Việt.'},
+ {l:2,t:'Gateway kiểm tra',k:'d',no:'Không đạt → 401 / 403 / 413 / 429',u:'Kiểm tra thẻ, website, số lượt (gói free: 20 lượt/phút) và kích thước yêu cầu.',i:'key-auth → request-size-limiting 1 MB → rate-limiting (routing) → origin guard.'},
+ {l:3,t:'Tính lộ trình',u:'Tìm đường nhanh nhất hợp lệ cho loại xe đã chọn, trên mạng lưới đường đã được dựng sẵn từ file OSM.',i:'Valhalla trả <code>trip.legs[].shape</code> (polyline6), <code>summary.length / time</code>, maneuvers.'},
+ {l:1,t:'Vẽ đường lên bản đồ',u:'Đường đi hiện thành một vệt màu, kèm số km và số phút.',i:'<code>drawRoute(map, res)</code> giải mã polyline6 → lớp GeoJSON line, fitBounds.'},
+ {l:0,t:'Đi theo hướng dẫn',k:'ok',u:'Không tìm được đường: điểm có thể nằm xa đường bộ, hoặc loại xe không được đi.',i:'Lỗi Valhalla 400 (“No path could be found…”) được trả nguyên về client.'}
+ ]},
+{id:'f-guard',title:'Gateway kiểm tra một yêu cầu',short:'Chi tiết “bảo vệ ở cửa” làm gì',
+ lanes:['Trình duyệt','Kong :8000','Dịch vụ phía sau'],
+ sum:{u:'Mỗi yêu cầu đi qua một chuỗi trạm kiểm soát. Rớt ở trạm nào thì bị trả về ngay với mã lỗi tương ứng, không làm phiền phòng dịch vụ.',i:'Thứ tự theo priority: correlation-id (100001) → cors (2000) → key-auth (1250) → request-size-limiting (951, chỉ routing) → rate-limiting (910) → post-function origin guard (−1000) → proxy upstream → http-log.'},
+ steps:[
+ {l:0,t:'Gửi yêu cầu kèm apikey',u:'Trình duyệt gửi yêu cầu, có kèm thẻ.',i:'Query <code>?apikey=</code> hoặc header <code>x-api-key</code>; trình duyệt tự thêm <code>Origin</code> / <code>Referer</code>.'},
+ {l:1,t:'Gắn mã theo dõi + CORS',u:'Đánh số phiếu để tra cứu sau này; cho phép website khác gọi tới.',i:'correlation-id thêm header ID; cors (origins <code>*</code>) trả lời preflight OPTIONS.'},
+ {l:1,t:'Thẻ có hợp lệ?',k:'d',no:'Không → 401',u:'Không có thẻ hoặc thẻ không tồn tại thì từ chối.',i:'key-auth: thiếu key → 401 “No API key found”; sai key → 401 “Invalid authentication credentials”.'},
+ {l:1,t:'Còn lượt trong phút này?',k:'d',no:'Hết → 429 (quá lớn → 413)',u:'Đếm số lần dùng theo gói; vượt thì phải chờ sang phút sau. Lưu ý: trạm này đứng <b>trước</b> trạm kiểm tra website, nên một yêu cầu sau đó bị chặn 403 vẫn bị tính vào lượt.',i:'rate-limiting theo consumer × service, cửa sổ 1 phút, bộ đếm nằm trong RAM của Kong (policy local, khởi động lại Kong thì về 0); riêng routing kiểm tra body ≤ 1 MB trước (413).'},
+ {l:1,t:'Thẻ còn bật & đúng website?',k:'d',no:'Không → 403',u:'Thẻ bị khoá, hoặc đang dùng trên website chưa đăng ký, sẽ bị chặn.',i:'Lua: tag <code>disabled</code> → 403 KEY_DISABLED. Lấy host từ Origin (dự phòng Referer), so với tag <code>origin:</code> (<code>*</code>, <code>*.domain</code>, có/không port) → không khớp 403 ORIGIN_NOT_ALLOWED. Không có tag origin = cho qua.'},
+ {l:2,t:'Chuyển vào dịch vụ',k:'ok',u:'Qua hết các trạm thì yêu cầu mới được xử lý.',i:'Proxy theo route tới tileserver / nominatim / valhalla; dịch vụ chưa sẵn sàng → 502 / 503.'},
+ {l:1,t:'Ghi sổ',u:'Ghi lại lượt dùng để làm thống kê.',i:'http-log (bất đồng bộ) gửi về console <code>/internal/kong-log</code> với header <code>x-log-token</code>.'}
+ ]},
+{id:'f-usage',title:'Đếm lượt dùng & thống kê',short:'Số liệu trên biểu đồ Console từ đâu ra',
+ lanes:['Kong :8000','Console :4000','PostgreSQL','Admin / Khách'],
+ sum:{u:'Mỗi lần dùng đều được ghi sổ. Console cộng dồn theo giờ rồi vẽ biểu đồ, nên số liệu trễ khoảng vài chục giây.',i:'http-log → <code>/internal/kong-log</code> (xác thực <code>x-log-token</code>) → tra credential → key qua bộ index (làm mới 60 s) → buffer RAM → flush mỗi 10 s vào <code>usage_hourly</code> (cộng dồn).'},
+ steps:[
+ {l:0,t:'Gửi log mỗi request',u:'Bảo vệ báo về văn phòng: “thẻ X vừa dùng dịch vụ Y”.',i:'Plugin http-log gửi JSON (consumer, credential, service, status, latency).'},
+ {l:1,t:'Đúng mã bí mật?',k:'d',no:'Sai → từ chối',u:'Chỉ nhận báo cáo từ đúng gateway của mình.',i:'So header <code>x-log-token</code> với biến môi trường của console.'},
+ {l:1,t:'Gom vào bộ đệm',u:'Không ghi từng dòng mà gom lại cho nhẹ.',i:'Buffer theo key × service × giờ; index credential→key làm mới mỗi 60 s.'},
+ {l:2,t:'Ghi theo giờ (mỗi 10 giây)',u:'Cứ 10 giây ghi một lần vào sổ tổng theo giờ.',i:'UPSERT <code>usage_hourly</code>, cộng dồn số lượt.'},
+ {l:3,t:'Xem biểu đồ',k:'ok',u:'Admin thấy tất cả khách; khách chỉ thấy số liệu của mình.',i:'API usage dưới <code>/api/admin/*</code> và <code>/api/me/*</code>, tổng hợp theo thời gian / dịch vụ.'}
+ ]},
+{id:'f-leak',title:'Khi lộ key / khách ngừng dịch vụ',short:'Tắt, thu hồi, thay key',
+ lanes:['Admin / Khách','Console :4000','Kong Admin :8001','Người dùng trộm key'],
+ sum:{u:'Nếu key bị người khác lấy dùng: tạo key mới, thay vào website, rồi thu hồi key cũ. Nếu khách ngừng hợp đồng: tắt khách hàng, mọi key của họ ngừng chạy ngay.',i:'Thu hồi = xoá credential trên Kong (→ 401). Tắt key / khách = thêm tag <code>disabled</code> (→ 403 KEY_DISABLED). Giới hạn domain giúp key bị lộ khó dùng trên site khác.'},
+ steps:[
+ {l:0,t:'Phát hiện bất thường',u:'Biểu đồ tăng vọt, hoặc thấy key xuất hiện ở nơi lạ.',i:'Xem thống kê theo key; lỗi 403 ORIGIN_NOT_ALLOWED tăng cũng là dấu hiệu.'},
+ {l:1,t:'Tạo key mới, thay vào website',u:'Làm trước để website không bị gián đoạn.',i:'Tạo key mới cùng danh sách origins; cập nhật cấu hình site khách.'},
+ {l:1,t:'Thu hồi / tắt key cũ',u:'Bấm “Thu hồi” (xoá hẳn) hoặc “Tắt” (khoá tạm).',i:'Thu hồi → xoá credential; tắt → thêm tag <code>disabled</code>. Ghi <code>audit_log</code>.'},
+ {l:2,t:'Gateway cập nhật',u:'Bảo vệ nhận lệnh gần như ngay lập tức.',i:'Kong (chế độ DB) làm mới cache trong vài giây.'},
+ {l:3,t:'Key cũ bị chặn',k:'ok',u:'Ai dùng key cũ đều bị từ chối.',i:'Thu hồi → 401; tắt → 403 KEY_DISABLED.'}
+ ]},
+{id:'f-boot',title:'Dựng hệ thống từ đầu',short:'Thứ tự lệnh để chạy toàn bộ',
+ lanes:['Kỹ sư vận hành','Docker / dữ liệu','Kong + Console'],
+ sum:{u:'Giống mở một cửa hàng: nhập nguyên liệu (bản đồ), chế biến (dựng 3 dịch vụ), mở cửa (gateway), rồi bán thử (kiểm tra).',i:'Theo README: <code>download-data.sh</code> → Planetiler → <code>docker compose up -d</code> → <code>docker compose ps</code> → <code>kong-setup.mjs</code> → <code>smoke-test.mjs &lt;KEY&gt;</code>. Đổi mật khẩu mặc định trong <code>.env</code> trước khi mở ra ngoài.'},
+ steps:[
+ {l:0,t:'Chuẩn bị .env',u:'Điền cấu hình và đặt mật khẩu mạnh.',i:'Các biến như <code>KONG_PG_PASSWORD</code>, <code>NOMINATIM_PASSWORD</code>, <code>CONSOLE_ADMIN_PASSWORD</code>, <code>PUBLIC_GATEWAY_URL</code>. Không chia sẻ file này.'},
+ {l:1,t:'Tải dữ liệu OSM',u:'Tải bản đồ Việt Nam về máy.',i:'<code>download-data.sh</code> → file <code>.osm.pbf</code> từ Geofabrik.'},
+ {l:1,t:'Build bản đồ nền',u:'Cắt bản đồ thành các mảnh.',i:'Chạy Planetiler (profile build) → MBTiles cho tileserver.'},
+ {l:1,t:'Khởi động dịch vụ',u:'Bật tất cả. Lần đầu, phần tra địa chỉ cần 1–3 giờ, phần chỉ đường 20–60 phút để chuẩn bị.',i:'<code>docker compose up -d</code>; theo dõi <code>docker compose ps</code> / logs đến khi healthy.'},
+ {l:2,t:'Cấu hình gateway',u:'Dựng “cổng bảo vệ” và các luật kiểm tra.',i:'<code>node scripts/kong-setup.mjs</code>: services, routes, plugins. Tài khoản admin Console là <code>admin@local</code>.'},
+ {l:0,t:'Chạy thử',k:'d',no:'Lỗi → xem mục 14',u:'Tạo một key và thử cả 3 tính năng.',i:'<code>node scripts/smoke-test.mjs &lt;KEY&gt;</code> kiểm tra tiles, search, reverse, route.'},
+ {l:2,t:'Sẵn sàng phục vụ',k:'ok',u:'Console :4000 để quản lý, Gateway :8000 cho khách, Portal :3000 để demo.',i:'Kong Admin chỉ mở trên 127.0.0.1:8001/8002, không ra ngoài.'}
+ ]}
+];
+
+const STORY_OF = {'f-key':'key','f-map':'map','f-geo':'geo','f-route':'route','f-guard':'gw'};
+FLOWS.splice(5);
+function renderFlows(){
+ const card = (f,k) => `<a href="#luong:${f.id}"><b>3.${k+1}. ${f.title}</b><span>${f.short}</span></a>`;
+ document.getElementById('jour').innerHTML = FLOWS.map(card).join('');
+ document.getElementById('sumFlows').innerHTML = FLOWS.map((f,k) => `<div class="card" style="padding:14px 16px"><b style="font-size:16px">${k+1}. ${f.title}</b><div class="hint" style="margin:4px 0">${f.short}</div><div class="links2"><a href="#luong:${f.id}">→ Xem sơ đồ luồng</a><a href="#du-lieu:${STORY_OF[f.id]}">→ Dữ liệu được xử lý thế nào</a></div></div>`).join('');
+ document.getElementById('flows').innerHTML = FLOWS.map((f,k) => {
+  const L = f.lanes.length, cols = `repeat(${L}, minmax(130px,1fr)) minmax(320px,1.6fr)`;
+  let g = f.lanes.map(x => `<div class="lane-h">${x}</div>`).join('') + `<div class="lane-h exh">Giải thích từng bước</div>`;
+  f.steps.forEach((s,j) => { const r = j+2;
+   const cls = s.k === 'd' ? 'dec' : s.k === 'ok' ? 'ok' : '';
+   g += `<div class="box ${cls}" data-f="${f.id}" data-s="${j}" data-lane="${esc(f.lanes[s.l])}" style="grid-row:${r};grid-column:${s.l+1}"><span class="n">${j+1}</span>${s.t}${s.k === 'd' ? `<span class="yes">Có ↓ đi tiếp</span><span class="no">${s.no}</span>` : ''}</div>`;
+   g += `<div class="exp" data-f="${f.id}" data-s="${j}" style="grid-row:${r};grid-column:${L+1}"><div class="et">${j+1}. ${s.t}</div>${both(s.u, s.i)}</div>`; });
+  return `<section id="${f.id}"><div class="wrap"><div class="fhead"><div><h2>3.${k+1}. ${f.title}</h2><p class="hint">${f.short} · Đọc từ trên xuống, mũi tên chỉ thứ tự. Ô vàng nét đứt là điểm kiểm tra (Có → đi tiếp, Không → báo lỗi). <a href="#du-lieu:${STORY_OF[f.id]}">Xem dữ liệu được xử lý thế nào ở luồng này →</a></p></div><button class="play" data-f="${f.id}">▶ Xem lần lượt từng bước</button></div>
+   <div class="card fsum">${both(f.sum.u, f.sum.i)}</div>
+   <div class="fgwrap"><svg class="arrows" data-f="${f.id}"></svg><div class="fg" style="grid-template-columns:${cols}">${g}</div></div></div></section>`;
+ }).join('');
+ document.querySelectorAll('.box,.exp').forEach(el => el.addEventListener('click', () => { stopPlay(); highlight(el.dataset.f, +el.dataset.s); }));
+ document.querySelectorAll('.play').forEach(b => b.addEventListener('click', () => togglePlay(b)));
+}
+function highlight(fid, j){
+ document.querySelectorAll(`.act[data-f="${fid}"]`).forEach(e => e.classList.remove('act'));
+ document.querySelectorAll(`[data-f="${fid}"][data-s="${j}"]`).forEach(e => e.classList.add('act'));
+}
+function drawArrows(){
+ document.querySelectorAll('svg.arrows').forEach(svg => {
+  const fid = svg.dataset.f, wrap = svg.parentElement, W = wrap.getBoundingClientRect();
+  const boxes = [...wrap.querySelectorAll('.box')];
+  let h = `<defs><marker id="m-${fid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker></defs>`;
+  for (let j = 0; j < boxes.length-1; j++){
+   const a = boxes[j].getBoundingClientRect(), b = boxes[j+1].getBoundingClientRect();
+   if (!a.width || !b.width) continue;
+   const ax = a.left - W.left + a.width/2, ay = a.bottom - W.top, bx = b.left - W.left + b.width/2, by = b.top - W.top, my = (ay+by)/2;
+   h += `<path d="M${ax},${ay} L${ax},${my} L${bx},${my} L${bx},${by-2}" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#m-${fid})"/>`;
+  }
+  svg.innerHTML = h;
+ });
+}
+let timer = null, playBtn = null;
+function stopPlay(){ if (timer) clearInterval(timer); timer = null; if (playBtn){ playBtn.classList.remove('on'); playBtn.textContent = '▶ Xem lần lượt từng bước'; } playBtn = null; }
+function togglePlay(btn){
+ const was = playBtn === btn; stopPlay(); if (was) return;
+ const fid = btn.dataset.f, n = FLOWS.find(f => f.id === fid).steps.length; let j = 0;
+ playBtn = btn; btn.classList.add('on'); btn.textContent = '⏸ Dừng';
+ const step = () => { if (j >= n) { stopPlay(); return; } highlight(fid, j);
+  const el = document.querySelector(`.box[data-f="${fid}"][data-s="${j}"]`);
+  if (el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'center'}); j++; };
+ step(); timer = setInterval(step, 3200);
+}
+
+/* ---------- Tables ---------- */
+const OPS = [
+ ['Tạo key','Tạo thẻ mới, chọn website được phép. Key hiện ngay kèm code mẫu; về sau vẫn bấm hiện / sao chép lại được (danh sách hiển thị dạng che bớt).','Ghi <code>api_keys</code> + tạo credential key-auth trên Kong, tags origin.'],
+ ['Đổi key (rotate)','Cấp key mới thay key cũ (ví dụ khi nghi bị lộ). Website phải cập nhật key mới, key cũ ngừng chạy ngay.','Tạo credential mới trên Kong trước, rồi mới xoá credential cũ, nên không có khoảng trống nào mà key hợp lệ không tồn tại.'],
+ ['Sửa website được phép','Thêm / bớt tên miền dùng key, ví dụ <code>*.abc.vn</code>.','Cập nhật tags <code>origin:&lt;o&gt;</code> trên credential.'],
+ ['Tắt / bật key','Khoá tạm, bật lại khi cần. Website dùng key sẽ báo lỗi trong lúc tắt.','Thêm / bỏ tag <code>disabled</code> → 403 KEY_DISABLED.'],
+ ['Thu hồi key','Xoá vĩnh viễn, không khôi phục được.','Xoá credential trên Kong → 401.'],
+ ['Đổi gói cước','Nâng / hạ gói, áp dụng ngay cho mọi key của khách.','Cập nhật plugin rate-limiting của consumer theo gói.'],
+ ['Tắt khách hàng','Ngừng toàn bộ dịch vụ của khách đó.','Mọi credential của khách được gắn tag <code>disabled</code>.'],
+ ['Xem thống kê','Biểu đồ lượt dùng theo thời gian và theo dịch vụ.','Đọc <code>usage_hourly</code> qua API admin / me.']
+];
+const TIERS = [['free',600,30,20],['basic',3000,120,60],['pro',20000,600,300]];
+const ERRS = [
+ ['401 No API key found','Quên gắn API key vào website.','Thiếu <code>apikey</code> / <code>x-api-key</code>; kiểm tra <code>MapServices.init({key})</code>.'],
+ ['401 Invalid authentication credentials','Key sai, gõ nhầm, hoặc đã bị thu hồi.','Credential không tồn tại trên Kong; tạo key mới trên Console.'],
+ ['403 KEY_DISABLED','Key hoặc khách hàng đang bị tạm khoá.','Tag <code>disabled</code> trên credential; bật lại ở Console.'],
+ ['403 ORIGIN_NOT_ALLOWED','Đang dùng key trên website chưa đăng ký.','Host trong Origin / Referer không khớp tag <code>origin:</code>; thêm domain (có thể dùng <code>*.domain</code>).'],
+ ['429 Too Many Requests','Dùng quá số lượt trong 1 phút của gói.','rate-limiting; chờ <code>Retry-After</code> hoặc nâng gói. Với tìm kiếm nên debounce khi gõ.'],
+ ['413 Request Entity Too Large','Yêu cầu chỉ đường quá lớn (quá nhiều điểm).','request-size-limiting 1 MB trên route routing.'],
+ ['502 / 503 (An invalid response…)','Phòng dịch vụ phía sau chưa sẵn sàng, thường lúc mới khởi động.','Upstream chưa healthy: Nominatim còn import, Valhalla còn build. Xem <code>docker compose ps</code> và logs.'],
+ ['Bản đồ trắng','Bản đồ không hiện dù trang vẫn chạy.','DevTools → Network: style / tile bị 401 / 403? Sai <code>PUBLIC_GATEWAY_URL</code>? Tileserver thiếu MBTiles?'],
+ ['Không tìm thấy địa chỉ','Gõ đúng nhưng không ra kết quả.','Nominatim trả <code>[]</code>; thử có dấu, thêm tỉnh / thành; kiểm tra <code>/geocoding/status</code>.'],
+ ['Không tìm được đường','Không có lộ trình giữa 2 điểm.','Valhalla 400 “No path could be found”; điểm xa đường bộ hoặc costing không cho phép.'],
+ ['Không đăng nhập được Console','Sai mật khẩu hoặc phiên đã hết hạn (12 giờ).','<code>/api/auth/login</code> trả 401; admin là <code>admin@local</code>, mật khẩu đặt qua biến <code>CONSOLE_ADMIN_PASSWORD</code>.'],
+ ['Thống kê không tăng','Đã dùng mà biểu đồ vẫn đứng yên.','Chờ 10–60 s (flush + index). Kiểm tra http-log tới <code>/internal/kong-log</code> và <code>x-log-token</code> khớp.']
+];
+const GLO = [
+ ['API key','Mã bí mật như thẻ thành viên, gắn vào website để dùng dịch vụ.','Chuỗi ngẫu nhiên; Kong key-auth; gửi qua <code>apikey</code> hoặc <code>x-api-key</code>.'],
+ ['API Gateway','Cổng bảo vệ đứng trước mọi dịch vụ.','Reverse proxy (Kong) xử lý xác thực, giới hạn, log tập trung.'],
+ ['Tile (mảnh bản đồ)','Một ô vuông nhỏ của bản đồ ở một mức zoom.','Vector tile MVT theo lưới z/x/y.'],
+ ['Geocoding','Từ địa chỉ ra vị trí trên bản đồ.','Văn bản → lat/lon (Nominatim <code>/search</code>).'],
+ ['Reverse geocoding','Từ vị trí trên bản đồ ra địa chỉ.','lat/lon → địa chỉ (Nominatim <code>/reverse</code>).'],
+ ['Routing','Tìm đường đi giữa các điểm.','Valhalla <code>/route</code>, costing theo phương tiện.'],
+ ['Costing','Luật đi đường của từng loại xe.','Mô hình chi phí Valhalla: auto, motor_scooter, truck…'],
+ ['Rate limit','Số lượt tối đa mỗi phút.','Plugin rate-limiting, vượt trả 429.'],
+ ['Origin / Domain','Tên website đang gọi dịch vụ.','Header <code>Origin</code> (dự phòng <code>Referer</code>) do trình duyệt gửi.'],
+ ['Consumer','Một khách hàng trong gateway.','Đối tượng Kong gắn credential và plugin.'],
+ ['SDK','Bộ code dựng sẵn để website gắn bản đồ nhanh.','<code>sdk.js</code>: init, createMap, geocode, reverse, route, drawRoute.'],
+ ['OSM / Geofabrik','Bản đồ mở của cộng đồng / nơi tải về.','OpenStreetMap; file <code>.osm.pbf</code> theo quốc gia.'],
+ ['Docker Compose','Công cụ bật tất cả dịch vụ cùng lúc.','Khai báo services trong <code>docker-compose.yml</code>.']
+];
+const tbl = (head, rows) => `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+const tri = r => `<tr><td><b>${r[0]}</b></td><td class="usr-c">${r[1]}</td><td class="it-c">${r[2]}</td></tr>`;
+const H3 = a => `<th>${a}</th><th class="usr-c">🟢 Non‑IT</th><th class="it-c">🔵 IT</th>`;
+function renderTables(){
+ document.getElementById('opsT').innerHTML = tbl(H3('Thao tác'), OPS.map(tri).join(''));
+ document.getElementById('tierT').innerHTML = tbl('<th>Gói</th><th>Bản đồ (tiles)</th><th>Tìm địa chỉ</th><th>Chỉ đường</th>', TIERS.map(t => `<tr><td><b>${t[0]}</b></td><td>${t[1].toLocaleString('vi-VN')} / phút</td><td>${t[2]} / phút</td><td>${t[3]} / phút</td></tr>`).join(''));
+ const filt = (inp, box, head, rows) => { const draw = () => { const q = inp.value.trim().toLowerCase();
+   box.innerHTML = tbl(head, rows.filter(r => !q || r.join(' ').toLowerCase().includes(q)).map(tri).join('') || '<tr><td colspan="3">Không có mục phù hợp.</td></tr>'); };
+  inp.addEventListener('input', draw); draw(); };
+ filt(document.getElementById('errF'), document.getElementById('errT'), H3('Lỗi / triệu chứng'), ERRS);
+ filt(document.getElementById('gloF'), document.getElementById('gloT'), H3('Thuật ngữ'), GLO);
+}
+
+/* ---------- Nav & mode ---------- */
+/* ---------- Page 4: data-processing stories ---------- */
+const T = (head, rows) => '<table><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+
+const STORIES = [
+{id:'map',tab:'Bản đồ: OSM → Planetiler → Tileserver',title:'Vì sao bản đồ không hiển thị ngay từ file tải về?',
+ callout:'<b>Trả lời ngắn:</b> file tải từ Geofabrik là <b>dữ liệu thô</b> (toạ độ + nhãn), không phải hình. Nó quá lớn (~336 MB) và không sắp xếp theo vị trí, nên trình duyệt không thể tải về rồi vẽ. Planetiler <b>cắt sẵn</b> nó thành hàng trăm nghìn mảnh nhỏ theo từng mức zoom, Tileserver <b>phát</b> từng mảnh khi được hỏi, và trình duyệt (MapLibre) mới là nơi <b>tô màu, vẽ</b> thành bản đồ.',
+ lead:{u:'Hãy hình dung việc làm một tập bản đồ in: có số liệu đo đạc (file OSM), có nhà máy in cắt thành từng trang theo tỉ lệ (Planetiler), có kho phát từng trang (Tileserver), và người đọc tự lật trang mình cần (trình duyệt). Khác ở chỗ: “trang” ở đây chỉ chứa hình dạng, còn màu sắc do trình duyệt tô theo một bảng màu riêng, nên đổi giao diện không cần in lại.',
+  i:'Pipeline: <code>vietnam-latest.osm.pbf</code> → Planetiler (profile OpenMapTiles, z0–14) → <code>map.mbtiles</code> (SQLite, MVT gzip) → tileserver-gl (<code>/styles/streets/style.json</code>, <code>/data/openmaptiles/{z}/{x}/{y}.pbf</code>, fonts, sprites) → Kong <code>/tiles</code> → MapLibre GL JS (WebGL, render phía client). Tiền xử lý một lần, lúc chạy chỉ là đọc theo khoá.'},
+ stages:[
+ {ic:'📦',t:'Dữ liệu gốc OSM',meta:'vietnam-latest.osm.pbf · ~336 MB · tải từ Geofabrik',
+  u:'Đây là “bản đồ dạng bảng số liệu”: hàng chục triệu điểm, con đường, vùng, kèm nhãn như tên đường, loại đường, toà nhà, sông hồ. Không có màu, không có hình. Giống một cuốn sổ đo đạc: đủ thông tin nhưng chưa phải bức tranh.',
+  i:'PBF (Protocol Buffer Binary Format) chứa <b>nodes</b> (lat/lon), <b>ways</b> (danh sách node id), <b>relations</b> (nhóm way/node), mỗi đối tượng có tags <code>key=value</code>. Sắp xếp theo id, <b>không có chỉ mục không gian</b>: muốn lấy “mọi thứ trong khung nhìn” phải quét cả file. Geofabrik cập nhật bản trích Việt Nam hằng ngày.'},
+ {ic:'⚙️',t:'Planetiler chế biến',meta:'Java -Xmx8g · tải thêm ~860 MB dữ liệu phụ · vài chục phút',
+  u:'Planetiler là “nhà máy cắt bản đồ”. Ở mỗi mức zoom nó chọn cái gì đáng vẽ (nhìn cả nước thì chỉ giữ quốc lộ, tên tỉnh; nhìn gần mới có hẻm, toà nhà, số nhà), làm gọn hình cho vừa độ chi tiết, rồi cắt thành các ô vuông nhỏ. Nó tải thêm đường bờ biển, hồ lớn và dữ liệu nền thế giới để bản đồ có biển và các nước láng giềng.',
+  i:'Profile <b>OpenMapTiles</b> chuyển tags OSM thành các layer chuẩn: <code>water, waterway, landcover, landuse, park, transportation, transportation_name, building, housenumber, place, poi, boundary, aeroway, water_name, mountain_peak</code>. Cờ: <code>--download</code> (water polygons, Natural Earth, lakes), <code>--languages=vi,en</code> (giữ <code>name:vi</code>, <code>name:en</code>), <code>--building_merge_z13</code> (gộp toà nhà ở z13). Với từng tile z0–14: lọc feature theo minzoom → đơn giản hoá hình học theo độ phân giải → cắt theo biên tile (có buffer) → mã hoá <b>MVT</b> (toạ độ nguyên trong lưới 4096) → gzip.'},
+ {ic:'🗂️',t:'Thành phẩm map.mbtiles',meta:'~380 MB · SQLite · khoá (z, x, y)',
+  u:'Thành phẩm là một “tủ hồ sơ” có hàng trăm nghìn ngăn nhỏ, mỗi ngăn đánh số theo mức zoom và vị trí. Cần mảnh nào chỉ việc mở đúng ngăn, không phải tìm.',
+  i:'MBTiles = một file SQLite: bảng <code>tiles(zoom_level, tile_column, tile_row, tile_data)</code> (tile_row theo TMS, trục y lật ngược) + bảng <code>metadata</code> (bounds, minzoom/maxzoom, <code>vector_layers</code>). Lấy 1 tile = 1 truy vấn theo khoá chính. File lớn hơn .pbf một chút vì cùng một con đường được lưu lặp lại ở nhiều mức zoom và có thêm dữ liệu nước, nền thế giới.'},
+ {ic:'🖨️',t:'Tileserver-GL phát mảnh',meta:'config.json · style streets · fonts · sprites',
+  u:'Tileserver là “quầy phát mảnh”: nhận yêu cầu “cho tôi mảnh zoom 14, ô số x, y” và đưa đúng mảnh đó. Nó phát kèm “bảng màu” (style: đường lớn màu gì, chữ font nào, cỡ bao nhiêu), bộ chữ và các biểu tượng.',
+  i:'Endpoints: <code>/styles/streets/style.json</code> (MapLibre style, source trỏ tới <code>data/openmaptiles</code>), <code>/data/openmaptiles/{z}/{x}/{y}.pbf</code> (MVT đã gzip), <code>/fonts/{fontstack}/{range}.pbf</code> (glyph SDF), sprites. <code>bounds [102.1, 8.1, 117.9, 23.4]</code>. <code>serve_rendered</code> bật thêm khả năng xuất ảnh PNG phía server khi cần ảnh tĩnh.'},
+ {ic:'🛡️',t:'Đi qua Kong /tiles',meta:'key-auth · hạn mức tiles 600 / 3000 / 20000 mỗi phút',
+  u:'Mọi mảnh đều đi qua “bảo vệ”: kiểm tra key, đếm lượt, kiểm tra website. Mỗi lần mở hoặc kéo bản đồ có thể tải vài chục mảnh, nên hạn mức bản đồ lớn hơn nhiều so với tìm kiếm hay chỉ đường.',
+  i:'Route <code>/tiles</code> → <code>tileserver:8080</code>. SDK dùng <code>transformRequest</code> để gắn <code>apikey</code> vào mọi URL: style, tiles, glyphs, sprites. Mỗi tile là 1 request, tính vào quota service tiles. Trình duyệt cache tile theo HTTP header nên kéo qua lại vùng cũ không tốn thêm.'},
+ {ic:'🎨',t:'MapLibre vẽ trên trình duyệt',meta:'WebGL · vẽ trên máy người dùng',
+  u:'Tới đây mới thật sự “vẽ”: trình duyệt nhận mảnh dữ liệu (chưa có màu) cùng bảng màu, tự tô màu, đặt chữ, cho xoay và nghiêng bản đồ mượt mà. Phóng to sâu hơn zoom 14 thì không tải mảnh mới mà phóng mảnh zoom 14 lên, vẫn sắc nét vì là hình vector.',
+  i:'MapLibre GL JS: giải mã MVT trong Web Worker → tessellate thành buffer WebGL → áp style layers (filter, paint, layout) → đặt nhãn có chống chồng chữ (collision detection) bằng glyph SDF. <b>Overzoom</b>: z&gt;14 dùng lại tile z14. Xoay, nghiêng, đổi màu, đổi ngôn ngữ nhãn đều không cần tải lại tile.'}
+ ],
+ extra:'<h3>Mỗi mức zoom có gì?</h3>' + T(['Zoom','Một mảnh phủ khoảng','Có gì trên bản đồ'],[
+  ['z0–4','Cả châu lục, cả quốc gia','Biển, biên giới quốc gia, tên nước'],
+  ['z5–8','Vài tỉnh','Ranh giới tỉnh, tên thành phố, quốc lộ lớn, sông lớn'],
+  ['z9–12','Một thành phố, một quận','Đường chính, tên phường xã, công viên, sông hồ'],
+  ['z13–14','Vài khu phố (z14 ≈ 2,4 km mỗi cạnh)','Mọi con đường, toà nhà, số nhà, địa điểm (POI)'],
+  ['z15–22','Không có mảnh riêng','Phóng to mảnh z14 (overzoom), vẫn sắc nét']]) +
+  '<p class="hint">Số mảnh tăng gấp 4 sau mỗi mức zoom; vì vậy dừng ở z14 giúp file nhỏ và build nhanh mà vẫn đủ chi tiết.</p>',
+ why:[
+ {q:'Sao không gửi thẳng file .pbf cho trình duyệt?',u:'File nặng ~336 MB; người dùng phải tải hết mới xem được một góc, điện thoại không chịu nổi. Với mảnh nhỏ, mỗi lần chỉ tải vài chục mảnh, mỗi mảnh vài chục KB.',i:'PBF không có chỉ mục không gian và không có generalization theo zoom; parse dữ liệu cả nước trong trình duyệt là không khả thi. Tile cho phép tải đúng phần đang nhìn ở đúng độ chi tiết.'},
+ {q:'Vì sao dùng vector tile thay vì ảnh (raster)?',u:'Ảnh thì mỗi kiểu màu phải cắt lại cả bộ, bị nhoè khi phóng to, xoay bản đồ thì chữ bị ngược. Vector đổi màu tức thì, luôn sắc nét, nhẹ hơn.',i:'MVT nhỏ hơn PNG nhiều lần, style áp ở client, hỗ trợ rotate/pitch, đổi <code>name:vi</code>/<code>name:en</code> tức thì. Khi cần ảnh tĩnh vẫn có <code>serve_rendered</code>.'},
+ {q:'Sao không cắt mảnh lúc có người hỏi (on-the-fly)?',u:'Cắt một mảnh phải lọc và làm gọn hàng nghìn hình. Làm việc đó mỗi lần có người xem thì chậm và tốn máy. Cắt trước một lần, dùng mãi.',i:'On-the-fly cần PostGIS + truy vấn + simplify cho từng tile (hàng trăm ms đến vài giây), kèm hệ thống cache phức tạp. MBTiles dựng sẵn cho độ trễ vài ms, CPU gần như bằng 0; đổi lại dữ liệu là ảnh chụp tĩnh.'},
+ {q:'Đổi màu, kiểu bản đồ có phải chạy lại Planetiler không?',u:'Không. Chỉ sửa “bảng màu” (style) trong tileserver rồi khởi động lại.',i:'Style tách khỏi data. Chỉ khi cần thêm layer hoặc thuộc tính mới (đổi profile, đổi ngôn ngữ giữ lại, đổi maxzoom) mới phải build lại MBTiles.'},
+ {q:'Có đường mới thì cập nhật thế nào?',u:'Tải file Geofabrik mới, chạy lại Planetiler (vài chục phút), khởi động lại tileserver. Gợi ý làm định kỳ, ví dụ hằng tháng.',i:'Cấu hình hiện tại không cập nhật dần (incremental). Muốn tìm kiếm và chỉ đường khớp với bản đồ mới thì phải chế biến lại cả Nominatim và Valhalla.'},
+ {q:'PMTiles là gì, có cần không?',u:'Là một dạng “tủ hồ sơ” khác, đặt được trên kho file tĩnh mà không cần máy chủ bản đồ. Hiện chưa cần.',i:'PMTiles là archive một file, đọc bằng HTTP range request từ S3/CDN; Planetiler xuất được. Chuyển sang thì bỏ được tileserver nhưng mất <code>serve_rendered</code> và phải tự kiểm soát API key ở CDN.'},
+ {q:'Dùng dữ liệu OSM có phải trả phí, ghi nguồn không?',u:'Miễn phí, nhưng bắt buộc ghi “© OpenStreetMap contributors” trên bản đồ.',i:'Giấy phép ODbL. Attribution nằm trong style/metadata và MapLibre hiển thị ở góc bản đồ; schema OpenMapTiles cũng yêu cầu ghi © OpenMapTiles. Không được gỡ dòng này.'}
+ ],
+ redo:{u:'Đổi màu, font → chỉ sửa style. Cập nhật dữ liệu mới, đổi vùng, thêm lớp thông tin → chạy lại Planetiler rồi khởi động lại tileserver.',i:'Đổi style: sửa <code>styles/streets</code> + restart tileserver. Đổi data / profile / languages / maxzoom: build lại <code>map.mbtiles</code> bằng Planetiler, restart tileserver; client tự nhận tile mới khi hết cache.'}},
+
+{id:'geo',tab:'Tìm địa chỉ: OSM → Nominatim',title:'Từ file OSM thành “danh bạ địa chỉ” để tìm và bấm ra địa chỉ',
+ callout:'<b>Tương tự bản đồ:</b> không thể tìm “123 Nguyễn Trãi” trong file .pbf thô. Nominatim phải <b>nhập</b> dữ liệu vào cơ sở dữ liệu rồi <b>lập chỉ mục</b> (1–3 giờ) để biết mỗi địa điểm thuộc đường nào, phường nào, tỉnh nào. Làm xong một lần thì mỗi lần tìm chỉ mất vài chục mili giây.',
+ lead:{u:'Giống làm một cuốn danh bạ điện thoại: lấy danh sách thô, sắp xếp lại theo tên, ghi rõ địa chỉ đầy đủ cho từng mục, làm thêm mục lục không dấu. Sau đó tra rất nhanh, theo cả hai chiều: từ tên ra vị trí (search), từ vị trí ra địa chỉ (reverse).',
+  i:'Nominatim 4.5 (style <code>full</code>): osm2pgsql → PostGIS (<code>place</code> → <code>placex</code>) → indexing (rank, address hierarchy, tokenizer ICU → <code>word</code>, <code>search_name</code>). Runtime: <code>/search</code> và <code>/reverse</code> qua Kong <code>/geocoding</code> → <code>nominatim:8080</code>.'},
+ stages:[
+ {ic:'📦',t:'Cùng file OSM gốc',meta:'Nominatim chỉ quan tâm: tên, địa chỉ, ranh giới',
+  u:'Từ cùng một file, Nominatim chỉ để ý “cái gì có tên và nằm ở đâu”: tên đường, tên quán, số nhà, ranh giới phường, quận, tỉnh.',
+  i:'Tags quan trọng: <code>name*</code>, <code>addr:housenumber</code>, <code>addr:street</code>, <code>place=*</code>, <code>boundary=administrative</code> + <code>admin_level</code>, cùng hình học điểm, đường, vùng.'},
+ {ic:'🐘',t:'Nhập vào PostGIS',meta:'osm2pgsql · style full',
+  u:'Đổ toàn bộ vào một cơ sở dữ liệu “hiểu bản đồ”: biết điểm nào nằm trong vùng nào, đường nào gần điểm nào.',
+  i:'osm2pgsql (output Nominatim) ghi bảng <code>place</code>; trigger chuyển thành <code>placex</code> (mỗi đối tượng tìm được là một dòng), geometry PostGIS, chỉ mục không gian GiST.'},
+ {ic:'🧮',t:'Lập chỉ mục (indexing)',meta:'phần tốn thời gian nhất của 1–3 giờ import',
+  u:'Bước “lập danh bạ”: với mỗi địa điểm, máy tự suy ra nó thuộc con đường nào, phường nào, quận nào, tỉnh nào và ghép thành địa chỉ đầy đủ; đồng thời làm mục lục có dấu và không dấu.',
+  i:'Tính <code>rank_search</code>/<code>rank_address</code> (quốc gia → tỉnh → quận → phường → đường 26 → nhà 30), dựng cây địa chỉ bằng phép chứa không gian (ranh giới hành chính), gán <code>parent_place_id</code> (nhà → đường gần nhất), tokenizer ICU chuẩn hoá (chữ thường, bỏ dấu, viết tắt) và ghi vào <code>word</code>, <code>search_name</code>.'},
+ {ic:'🔎',t:'Tìm kiếm (search)',meta:'/geocoding/search · limit 8 · countrycodes vn',
+  u:'Bạn gõ “123 Nguyễn Trãi Hà Nội”: hệ thống tách thành từ, tra danh bạ, chấm điểm độ khớp, trả tối đa 8 kết quả, chỉ trong Việt Nam.',
+  i:'SDK: <code>/search?q=…&amp;format=jsonv2&amp;addressdetails=1&amp;limit=8&amp;countrycodes=vn</code>. Câu truy vấn được chuẩn hoá ICU giống lúc index → tra <code>word</code> → thử các cách ghép token (tên, đường, phường…) → lọc <code>search_name</code> → xếp hạng theo importance và độ khớp. Kết quả: <code>lat/lon</code>, <code>display_name</code>, <code>address{}</code>, <code>boundingbox</code>.'},
+ {ic:'📍',t:'Bấm bản đồ ra địa chỉ (reverse)',meta:'/geocoding/reverse · zoom 18 (mức toà nhà)',
+  u:'Bấm một điểm: hệ thống tìm thứ gần nhất có địa chỉ (số nhà hoặc con đường) quanh điểm đó, rồi đọc ngược lên phường, quận, tỉnh.',
+  i:'<code>/reverse?lat&amp;lon&amp;zoom=18&amp;format=jsonv2&amp;addressdetails=1</code>: tìm đối tượng <code>placex</code> gần nhất phù hợp mức zoom (truy vấn láng giềng gần nhất trên chỉ mục GiST), rồi dựng địa chỉ từ cây đã index.'},
+ {ic:'⌨️',t:'Portal gợi ý khi gõ',meta:'debounce 350 ms',
+  u:'Portal đợi bạn ngừng gõ khoảng một phần ba giây rồi mới hỏi, để không tốn lượt cho từng chữ cái.',
+  i:'Debounce 350 ms. Gói free chỉ 30 request/phút cho geocoding, nên debounce rất quan trọng; mỗi lần search hay reverse là 1 request tính quota.'}
+ ],
+ extra:'',
+ why:[
+ {q:'Sao tìm số nhà hay không ra?',u:'Dữ liệu OSM ở Việt Nam còn thiếu số nhà ở nhiều nơi. Khi không có số nhà, hệ thống trả về con đường.',i:'Nominatim chỉ biết <code>addr:housenumber</code> có trong OSM; không nội suy nếu không có <code>addr:interpolation</code>. Muốn tốt hơn phải bổ sung dữ liệu địa chỉ.'},
+ {q:'Gõ không dấu có tìm được không?',u:'Có. “nguyen trai” vẫn ra “Nguyễn Trãi”.',i:'Tokenizer ICU bỏ dấu cả lúc index lẫn lúc tìm, nên hai bên so khớp trên cùng dạng chuẩn hoá.'},
+ {q:'Vì sao gói free hay bị 429 khi tìm?',u:'Gói free chỉ 30 lần tìm mỗi phút; ô gợi ý gõ nhanh rất dễ vượt.',i:'Giữ debounce, chỉ tìm khi đủ vài ký tự, cache kết quả phía client. Hạn mức tính chung cho mọi key của cùng khách.'},
+ {q:'Vì sao bấm một chỗ mà địa chỉ trả về hơi lệch?',u:'Kết quả là địa điểm có địa chỉ gần nhất, không phải đúng điểm bạn bấm.',i:'Toạ độ trả về là của đối tượng tìm thấy (ví dụ tâm con đường), không phải toạ độ click.'}
+ ],
+ redo:{u:'Muốn danh bạ có đường, quán mới → nhập lại toàn bộ (1–3 giờ). Trong lúc đó tìm kiếm tạm không dùng được nếu làm trên cùng máy.',i:'Cấu hình hiện tại không bật replication (cập nhật dần). Re-import từ file pbf mới; có thể dựng song song rồi chuyển sang để tránh gián đoạn.'}},
+
+{id:'route',tab:'Chỉ đường: OSM → Valhalla',title:'Từ file OSM thành “mạng lưới đường” để chỉ đường theo loại xe',
+ callout:'<b>Cùng một ý:</b> tìm đường trên file .pbf thô là không thể. Valhalla <b>dựng sẵn đồ thị</b> (20–60 phút): ngã tư là đỉnh, đoạn đường là cạnh, mỗi cạnh ghi tốc độ, chiều đi, loại xe được phép. Lúc chạy chỉ việc tìm đường trên đồ thị có sẵn.',
+ lead:{u:'Giống chuẩn bị bản đồ giao thông cho tổng đài điều xe: vẽ sẵn mọi ngã tư và đoạn đường, ghi chú đường nào một chiều, đường nào cấm xe tải, cầu nào giới hạn tải trọng. Khi có cuốc xe, tổng đài chỉ việc dò đường trên bản vẽ đó.',
+  i:'<code>valhalla_build_tiles</code> từ pbf (build_admins, timezones bật; không elevation, không transit) → graph tiles 3 tầng. Runtime: Kong <code>/routing</code> → <code>valhalla:8002</code>; loki (snap) → thor (A* hai chiều) → odin (maneuvers).'},
+ stages:[
+ {ic:'📦',t:'Cùng file OSM gốc',meta:'Valhalla quan tâm: đường và luật đi đường',
+  u:'Valhalla chỉ lấy những gì liên quan việc đi lại: con đường, loại đường, tốc độ, một chiều, cấm rẽ, giới hạn chiều cao và tải trọng, trạm thu phí.',
+  i:'Ways <code>highway=*</code> và tags <code>maxspeed, oneway, access, motorcar, motorcycle, hgv, bicycle, foot, toll, maxheight, maxweight, maxwidth, surface</code>; relations <code>type=restriction</code> (cấm rẽ).'},
+ {ic:'🏗️',t:'Dựng đồ thị',meta:'20–60 phút · build_admins · timezones',
+  u:'Biến bản đồ thành “mạng ngã tư và đoạn đường”. Mỗi đoạn ghi rõ: dài bao nhiêu, chạy nhanh bao nhiêu, xe nào được đi, đi chiều nào.',
+  i:'Giao điểm → đỉnh, đoạn giữa → cạnh có hướng; gán speed (maxspeed hoặc mặc định theo loại đường), access mask theo loại xe, oneway, restrictions, giới hạn kích thước. build_admins để biết quốc gia/tỉnh (áp luật như lái bên phải), timezones để tính giờ.'},
+ {ic:'🗂️',t:'Chia 3 tầng',meta:'tầng 0 / 1 / 2 · lưu thành graph tiles',
+  u:'Như bản đồ có 3 lớp: cao tốc và quốc lộ để đi xa; đường tỉnh, đường chính; và đường nhỏ, ngõ hẻm. Đi xa thì “nhảy” lên lớp lớn, gần đích mới xuống lớp nhỏ, nên tính đường Bắc – Nam vẫn nhanh.',
+  i:'Hierarchy: level 0 (tile 4°, motorway/trunk), level 1 (1°, primary/secondary), level 2 (0,25°, local) + shortcuts. Graph tiles nhị phân trên đĩa, nạp vào cache khi chạy.'},
+ {ic:'📨',t:'Nhận yêu cầu chỉ đường',meta:'POST /routing/route · body tối đa 1 MB',
+  u:'Portal gửi: điểm đi, điểm đến, loại xe, có tránh cao tốc / thu phí không, kích thước và tải trọng nếu là xe tải.',
+  i:'SDK dựng JSON: <code>locations[]</code>, <code>costing</code>, <code>costing_options</code> (<code>use_tolls 0</code>, <code>use_highways 0</code>, truck height/width/length/weight/hazmat), <code>units: kilometers</code>, <code>language: vi-VN</code> (bị 400 thì thử lại <code>en-US</code>). Kong chặn body &gt; 1 MB (413).'},
+ {ic:'🧠',t:'loki → thor → odin',meta:'vài ms đến vài trăm ms',
+  u:'Ba bước: (1) “ghim” điểm bạn chọn vào con đường gần nhất mà loại xe đó được đi; (2) tìm đường có chi phí thấp nhất; (3) viết thành lời: “rẽ phải vào…”.',
+  i:'<b>loki</b>: snap location vào cạnh gần nhất hợp lệ với costing. <b>thor</b>: A* hai chiều trên đồ thị phân tầng; chi phí = thời gian × các hệ số phạt (use_highways, use_tolls, rẽ, loại đường); loại bỏ cạnh không đạt (xe tải quá cao, quá nặng). <b>odin</b>: sinh maneuvers (instruction, tên đường, độ dài, thời gian) bằng tiếng Việt.'},
+ {ic:'🧭',t:'Trả kết quả và vẽ',meta:'polyline6 · hướng dẫn tiếng Việt',
+  u:'Trả về đường đi (dạng chuỗi nén), tổng số km, thời gian và từng bước hướng dẫn. Portal vẽ đường lên bản đồ.',
+  i:'<code>trip.legs[].shape</code> là polyline độ chính xác 6 → giải mã thành [lon,lat] → GeoJSON line layer. <code>trip.summary.length</code> (km), <code>time</code> (giây), <code>maneuvers[].instruction</code>.'}
+ ],
+ extra:'<h3>Mỗi loại xe được tính khác nhau thế nào?</h3>' + T(['Trên portal','costing Valhalla','Khác biệt chính'],[
+  ['Ô tô','<code>auto</code>','Đi mọi đường cho ô tô, tôn trọng một chiều, cấm rẽ'],
+  ['Xe máy','<code>motor_scooter</code> (use_highways 0, top_speed 60)','Không vào cao tốc, tối đa 60 km/h, chịu đi đường nhỏ'],
+  ['Xe tải','<code>truck</code> + kích thước, tải trọng, hàng nguy hiểm','Tránh đường cấm tải, cầu yếu, hầm thấp (maxheight / maxweight), hazmat'],
+  ['Xe buýt','<code>bus</code>','Gần giống ô tô, đi được đường dành cho xe buýt'],
+  ['Xe đạp','<code>bicycle</code>','Ưu tiên đường nhỏ, tránh đường lớn, không vào cao tốc'],
+  ['Đi bộ','<code>pedestrian</code>','Đi được cả hai chiều đường một chiều, lối đi bộ']]),
+ why:[
+ {q:'Vì sao một đồ thị dùng được cho mọi loại xe?',u:'Mỗi đoạn đường đã ghi sẵn “ai được đi”. Loại xe chỉ thay đổi cách tính điểm lúc tìm đường, nên không phải dựng riêng cho từng loại.',i:'Dynamic costing: access mask + hệ số chi phí được áp lúc tìm đường, không phải lúc build.'},
+ {q:'Có tính kẹt xe không?',u:'Không. Thời gian dựa trên tốc độ ước tính theo loại đường; giờ cao điểm thực tế sẽ lâu hơn.',i:'Không có dữ liệu giao thông thời gian thực (live traffic). Tốc độ lấy từ <code>maxspeed</code> hoặc mặc định theo loại đường.'},
+ {q:'Vì sao báo “No path could be found”?',u:'Điểm chọn quá xa đường, hai điểm ở hai nơi không có đường nối (ví dụ đảo không có phà), hoặc xe tải quá khổ, quá tải không có đường hợp lệ.',i:'loki không snap được, hai thành phần đồ thị tách rời, hoặc ràng buộc costing loại hết cạnh. Thử nới ràng buộc hoặc kiểm tra kích thước xe.'},
+ {q:'Sao gói free chỉ 20 lần chỉ đường mỗi phút?',u:'Chỉ đường là việc nặng nhất trong ba dịch vụ nên hạn mức thấp nhất.',i:'Một route dài có thể tốn hàng trăm ms CPU; hạn mức thấp bảo vệ máy chủ khỏi quá tải.'}
+ ],
+ redo:{u:'Có đường mới, cấm đường mới → dựng lại đồ thị (20–60 phút) rồi khởi động lại Valhalla.',i:'Build lại với <code>force_rebuild</code> hoặc xoá thư mục graph tiles cũ, rồi restart container valhalla.'}},
+
+{id:'key',tab:'API key: Console → DB → Kong',title:'Một API key được tạo ra và đi qua những đâu?',
+ callout:'<b>Đính chính:</b> key <b>không</b> chỉ hiện một lần. Key hiện ngay sau khi tạo kèm đoạn code mẫu; về sau vẫn bấm “hiện” hoặc “sao chép” lại được trong Console. Danh sách chỉ hiển thị dạng che bớt (ví dụ <code>mk_AbCd…wxyz</code>). Vì vậy hãy giữ key cẩn thận như mật khẩu.',
+ lead:{u:'Cấp key giống làm thẻ ra vào: ghi vào sổ của văn phòng quản lý (Console) để theo dõi, và gửi một bản cho bảo vệ ở cửa (Kong) để kiểm tra nhanh. Hai bên luôn phải khớp nhau.',
+  i:'Console (Node.js :4000) là nguồn chuẩn: PostgreSQL <code>customers, users, api_keys, audit_log, usage_hourly</code>. Kong (Admin API :8001) giữ consumer + credential key-auth + plugin rate-limiting để thực thi trên từng request.'},
+ stages:[
+ {ic:'👤',t:'Khách hàng, consumer và gói',meta:'Console DB + Kong consumer + 3 plugin rate-limiting',
+  u:'Tạo hồ sơ khách: một dòng trong sổ Console và một “hồ sơ” bên bảo vệ (Kong), kèm giới hạn theo gói free / basic / pro.',
+  i:'INSERT <code>customers</code> (+ <code>users</code>, mật khẩu bcrypt). <code>ensureConsumer</code>: PUT consumer, tags <code>customer</code>, <code>map-console</code>. <code>applyTier</code>: plugin rate-limiting cho tiles / geocoding / routing, giới hạn theo consumer × service.'},
+ {ic:'🌐',t:'Kiểm tra và chuẩn hoá website',meta:'tối đa 30 website · kiểm tra số key tối đa',
+  u:'Bạn nhập “https://www.abc.vn/trang-chu” thì hệ thống tự gọn lại thành “www.abc.vn”. Có thể dùng <code>*.abc.vn</code> cho mọi tên miền con. Hệ thống cũng kiểm tra khách chưa vượt số key tối đa.',
+  i:'Kiểm tra <code>MAX_KEYS_PER_CUSTOMER</code>; origins: chữ thường, bỏ scheme và path, kiểm tra bằng <code>ORIGIN_RE</code>, bỏ trùng, tối đa 30.'},
+ {ic:'🎲',t:'Sinh key',meta:'mk_ + 192 bit ngẫu nhiên',
+  u:'Key là chuỗi ngẫu nhiên dài 35 ký tự, bắt đầu bằng <code>mk_</code>, không thể đoán.',
+  i:'<code>mk_</code> + 24 byte ngẫu nhiên mã hoá base64url (32 ký tự) = 35 ký tự, 192 bit. Tiền tố giúp nhận ra key khi bị lộ (ví dụ công cụ quét bí mật).'},
+ {ic:'💾',t:'Lưu vào DB Console',meta:'bảng api_keys · lưu dạng rõ',
+  u:'Key được ghi vào sổ của Console để sau này còn xem lại và thống kê lượt dùng theo từng key.',
+  i:'INSERT <code>api_keys</code> (customer, tên, key, origins, trạng thái). Lưu dạng rõ là đánh đổi có chủ đích để hiện lại được key; bù lại DB Console phải được bảo vệ như kho bí mật.'},
+ {ic:'🛡️',t:'Tạo credential trên Kong',meta:'tags: map-console, key-<id>, origin:<o>',
+  u:'Báo cho bảo vệ: thẻ này của khách nào, dùng ở website nào. Nếu bảo vệ không nhận, Console xoá dòng vừa ghi để hai bên luôn khớp.',
+  i:'Tạo credential key-auth dưới consumer với tags <code>map-console</code>, <code>key-&lt;id&gt;</code>, <code>origin:&lt;o&gt;</code>. Kong lỗi → xoá dòng <code>api_keys</code> vừa INSERT (rollback). Tag <code>key-&lt;id&gt;</code> nối ngược về DB; origin guard đọc tag <code>origin:</code> và <code>disabled</code>.'},
+ {ic:'📝',t:'Ghi nhật ký',meta:'audit_log',
+  u:'Lưu ai tạo key, lúc nào, để tra soát về sau.',
+  i:'Ghi <code>audit_log</code> (người thực hiện, hành động, đối tượng, thời điểm).'},
+ {ic:'🔑',t:'Hiển thị cho khách',meta:'key + key_masked + đoạn code mẫu',
+  u:'Key hiện ngay kèm đoạn code mẫu để dán vào website. Trong danh sách, key hiển thị dạng che; bấm “hiện” hoặc “sao chép” khi cần.',
+  i:'Response trả <code>key</code> đầy đủ và <code>key_masked</code> (7 ký tự đầu … 4 ký tự cuối). Modal tạo key có snippet SDK.'}
+ ],
+ extra:'<h3>Các thao tác sau khi đã có key</h3>' + T(['Thao tác','Người dùng thấy gì','Bên dưới xảy ra gì'],[
+  ['Tắt key','Website dùng key báo lỗi; bật lại được','Thêm tag <code>disabled</code> → 403 KEY_DISABLED'],
+  ['Bật lại','Chạy lại bình thường','Bỏ tag <code>disabled</code>'],
+  ['Đổi key (rotate)','Có key mới, key cũ ngừng chạy','Tạo credential mới trước, xoá credential cũ sau'],
+  ['Thu hồi','Key chết vĩnh viễn','Xoá credential trên Kong → 401'],
+  ['Sửa website','Thêm / bớt tên miền','Cập nhật tags <code>origin:</code>']]),
+ why:[
+ {q:'Vì sao key nằm ở hai nơi (Console và Kong)?',u:'Console là sổ quản lý (của ai, gói nào, dùng bao nhiêu). Kong là danh sách bảo vệ cầm ở cửa để kiểm tra rất nhanh từng yêu cầu mà không phải chạy vào hỏi văn phòng.',i:'Kong không gọi Console trên mỗi request; key-auth tra DB của Kong kèm cache. Console là nguồn chuẩn, Kong là bản sao để thực thi; vì vậy mới cần rollback khi tạo trên Kong thất bại.'},
+ {q:'Vì sao xem lại được key, có an toàn không?',u:'Tiện cho khách: quên thì vào lấy lại. Đổi lại, ai đọc được cơ sở dữ liệu Console là có mọi key, nên phải bảo vệ máy chủ và đổi mật khẩu mặc định.',i:'Lưu dạng rõ thay vì hash. Nếu cần an toàn hơn có thể chuyển sang chỉ lưu hash và chỉ hiện một lần, nhưng hiện tại hệ thống <b>không</b> làm vậy.'},
+ {q:'Hai key của cùng một khách có chung hạn mức không?',u:'Có. Hạn mức tính theo khách, mọi key của một khách cộng dồn, và tính riêng cho từng dịch vụ.',i:'rate-limiting <code>limit_by consumer</code>, gắn theo consumer × service.'},
+ {q:'Giới hạn website có chặn được mọi kiểu lạm dụng?',u:'Không hoàn toàn. Nó chặn được website khác lấy key của bạn nhúng vào trang của họ. Nhưng người cố tình có thể giả thông tin website bằng công cụ dòng lệnh. Vì vậy vẫn cần giữ kín key và có hạn mức.',i:'Origin guard đọc header <code>Origin</code>, nếu không có thì <code>Referer</code>. Trình duyệt không cho JS sửa các header này, nhưng curl thì đặt tuỳ ý. Key không có origin nào thì dùng được ở mọi nơi.'}
+ ],
+ redo:null},
+
+{id:'gw',tab:'Gateway: một yêu cầu đi qua Kong',title:'Một yêu cầu đi qua “bảo vệ ở cửa” như thế nào?',
+ callout:'<b>Ý chính:</b> mọi yêu cầu của khách đều qua <b>một cửa duy nhất</b> (Kong :8000). Kong kiểm tra theo một thứ tự cố định; rớt ở trạm nào thì trả lỗi ngay, dịch vụ phía sau không phải làm gì. Sau khi xong, Kong ghi sổ lượt dùng (không làm chậm yêu cầu).',
+ lead:{u:'Giống quầy kiểm soát ở toà nhà: phát số thứ tự, kiểm tra thẻ, đếm lượt vào trong phút, kiểm tra thẻ có bị khoá hay dùng sai chỗ không, rồi mới dẫn vào phòng dịch vụ. Cuối cùng ghi sổ.',
+  i:'Plugins theo priority: correlation-id → cors → key-auth → request-size-limiting (chỉ routing) → rate-limiting → post-function origin guard (−1000) → proxy → http-log (log phase, bất đồng bộ) → Console <code>/internal/kong-log</code>.'},
+ stages:[
+ {ic:'📨',t:'Yêu cầu tới cổng :8000',meta:'apikey trong query hoặc header',
+  u:'Trình duyệt gửi yêu cầu kèm key; trình duyệt tự gửi kèm thông tin website đang mở.',
+  i:'<code>?apikey=</code> hoặc header <code>x-api-key</code>; trình duyệt tự thêm <code>Origin</code> / <code>Referer</code>. Route theo đường dẫn: <code>/tiles</code>, <code>/geocoding</code>, <code>/routing</code>.'},
+ {ic:'🏷️',t:'Gắn mã theo dõi',meta:'correlation-id · X-Request-ID',
+  u:'Mỗi yêu cầu được đánh một số phiếu để tra cứu khi có sự cố.',
+  i:'Thêm header <code>X-Request-ID</code> (trả cả về client) để nối log Kong với log dịch vụ.'},
+ {ic:'🌐',t:'CORS',meta:'cho phép gọi từ website khác',
+  u:'Cho phép website của khách (khác tên miền với gateway) gọi tới.',
+  i:'Plugin cors trả lời preflight <code>OPTIONS</code> và header <code>Access-Control-Allow-*</code>. Việc giới hạn website thật sự do origin guard làm, không phải CORS.'},
+ {ic:'🔑',t:'Kiểm tra key',meta:'key-auth · sai hoặc thiếu → 401',
+  u:'Không có key, hoặc key không tồn tại (đã thu hồi) thì từ chối ngay.',
+  i:'key-auth tra credential (có cache trong bộ nhớ Kong). Sau khi tạo, thu hồi, sửa key có thể mất vài giây để mọi worker nhận thay đổi.'},
+ {ic:'📏',t:'Giới hạn kích thước',meta:'chỉ routing · > 1 MB → 413',
+  u:'Yêu cầu chỉ đường quá lớn bị từ chối để bảo vệ máy chủ.',
+  i:'request-size-limiting 1 MB trên route routing.'},
+ {ic:'⏱️',t:'Đếm lượt',meta:'rate-limiting · hết lượt → 429',
+  u:'Đếm số lần dùng trong phút theo gói của khách; vượt thì phải chờ sang phút sau.',
+  i:'Theo consumer × service, cửa sổ phút, <code>policy local</code> (bộ đếm trong RAM mỗi node Kong, khởi động lại thì về 0). Header phản hồi cho biết hạn mức và lượt còn lại; 429 kèm thời gian chờ.'},
+ {ic:'🚦',t:'Key còn bật, đúng website?',meta:'origin guard · 403',
+  u:'Key đang bị tắt, hoặc dùng trên website chưa đăng ký, thì bị chặn.',
+  i:'post-function (priority −1000): tag <code>disabled</code> → 403 KEY_DISABLED; có tag <code>origin:</code> thì so host của <code>Origin</code> (hoặc <code>Referer</code>) → sai → 403 ORIGIN_NOT_ALLOWED; không có tag origin → cho qua.'},
+ {ic:'➡️',t:'Chuyển vào dịch vụ',meta:'tileserver / nominatim / valhalla',
+  u:'Qua hết các trạm mới được vào phòng dịch vụ.',
+  i:'Proxy tới <code>tileserver:8080</code>, <code>nominatim:8080</code>, <code>valhalla:8002</code>. Dịch vụ chưa sẵn sàng → 502 / 503.'},
+ {ic:'📒',t:'Ghi sổ lượt dùng',meta:'http-log bất đồng bộ · gộp 10 giây',
+  u:'Ghi lại lượt dùng để làm biểu đồ thống kê. Việc ghi sổ diễn ra sau, không làm chậm khách.',
+  i:'http-log gửi về Console (header <code>x-log-token</code>) → gộp trong bộ nhớ theo giờ | key | khách | dịch vụ | mã trạng thái → ghi <code>usage_hourly</code> mỗi 10 giây; bảng tra key làm mới mỗi 60 giây.'}
+ ],
+ extra:'',
+ why:[
+ {q:'Vì sao cần một cửa duy nhất?',u:'Ba dịch vụ không biết gì về khách hay key. Đặt việc kiểm tra ở một chỗ thì dịch vụ phía sau không phải lộ ra internet, và thay dịch vụ không ảnh hưởng khách.',i:'Tách xác thực, hạn mức, log khỏi dịch vụ; upstream chỉ nghe trong mạng Docker.'},
+ {q:'Vừa tạo hoặc thu hồi key mà vài giây đầu chưa có tác dụng?',u:'Bình thường. Bảo vệ cần vài giây để cập nhật danh sách.',i:'Cache credential của Kong được làm mới qua cơ chế invalidation; độ trễ vài giây.'},
+ {q:'Vì sao biểu đồ thống kê chậm hơn thực tế?',u:'Số liệu được gom lại rồi mới ghi, nên chậm vài giây đến khoảng một phút.',i:'http-log bất đồng bộ + flush 10 giây; key mới cần tới 60 giây để vào bảng tra.'},
+ {q:'Yêu cầu bị 401 được tính cho ai?',u:'Không tính cho khách nào, nhưng vẫn được ghi lại để phát hiện ai đang gọi sai hoặc dò key.',i:'Ghi với <code>key_id = 0</code>.'},
+ {q:'Bị 403 có tốn lượt không?',u:'Có. Trạm đếm lượt đứng trước trạm kiểm tra website.',i:'rate-limiting (910) chạy trước post-function (−1000), nên request bị origin guard chặn vẫn đã bị đếm.'},
+ {q:'Chạy nhiều máy Kong thì bộ đếm có đúng không?',u:'Mỗi máy đếm riêng, nên tổng có thể vượt gói.',i:'<code>policy local</code>. Khi mở rộng nhiều node cần chuyển sang <code>redis</code> hoặc <code>cluster</code>.'}
+ ],
+ redo:null}
+];
+
+STORIES.unshift(...STORIES.splice(3,1)); // same order as section 3
+function renderStories(){
+ const intro = '<section class="sintro"><div class="wrap"><h2>4. Chi tiết xử lý dữ liệu ở từng luồng</h2><p class="sub">Mỗi luồng là một “câu chuyện”: dữ liệu bắt đầu ở đâu, được chế biến qua những bước nào, vì sao phải làm vậy. Chọn câu chuyện ở thanh trên.</p>' +
+  '<div class="card" style="margin-top:14px"><h3>Ba lần chế biến từ cùng một file OSM</h3>' + T(['Dịch vụ','Chế biến thành','Mất bao lâu (một lần)','Lúc khách dùng chỉ việc'],[
+   ['Bản đồ (Planetiler → Tileserver)','<code>map.mbtiles</code> ~380 MB, mảnh z0–14','Vài chục phút','Lấy đúng mảnh theo z/x/y'],
+   ['Tìm địa chỉ (Nominatim)','CSDL PostGIS + chỉ mục tìm kiếm','1–3 giờ','Tra chỉ mục'],
+   ['Chỉ đường (Valhalla)','Đồ thị đường 3 tầng','20–60 phút','Tìm đường trên đồ thị có sẵn']]) +
+  '</div></div></section>';
+ const body = STORIES.map((s,k) => {
+  const pipe = s.stages.map((st,j) => (j ? '<span class="arr">→</span>' : '') + '<button data-st="' + s.id + '-' + j + '">' + st.ic + ' ' + st.t + '<small>' + st.meta + '</small></button>').join('');
+  const stages = s.stages.map((st,j) => '<div class="stage" id="st-' + s.id + '-' + j + '"><div class="num">' + (j+1) + '</div><div><h3>' + st.ic + ' ' + st.t + '</h3><div class="meta">' + st.meta + '</div>' + both(st.u, st.i) + '</div></div>').join('');
+  const why = s.why.map(w => '<details><summary>' + w.q + '</summary>' + both(w.u, w.i) + '</details>').join('');
+  const redo = s.redo ? '<h3>Khi nào phải làm lại?</h3><div class="card">' + both(s.redo.u, s.redo.i) + '</div>' : '';
+  return '<section class="story" data-story="' + s.id + '"><div class="wrap"><h2>4.' + (k+1) + '. ' + s.title + '</h2>' +
+   '<div class="callout">' + s.callout + '</div><div class="card">' + both(s.lead.u, s.lead.i) + '</div>' +
+   '<h3 style="margin-top:22px">Dây chuyền xử lý (bấm vào một bước để xem)</h3><div class="pipe">' + pipe + '</div>' + stages + s.extra +
+   '<h3 style="margin-top:22px">Câu hỏi thường gặp: Vì sao…?</h3>' + why + redo + '</div></section>';
+ }).join('');
+ const box = document.getElementById('stories');
+ box.innerHTML = intro + body;
+ box.querySelectorAll('.pipe button').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('.stage.hl, .pipe button.on').forEach(x => x.classList.remove('hl','on'));
+  b.classList.add('on');
+  const el = document.getElementById('st-' + b.dataset.st);
+  if (!el) return;
+  el.classList.add('hl');
+  if (el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'center'});
+ }));
+}
+
+
+function renderNav(){
+ const STORY_TABS = () => (typeof STORIES === 'undefined' ? [] : STORIES.map((s,k) => ['du-lieu:'+s.id, `4.${k+1}. ${s.tab}`]));
+ const SUBS = {
+  'luong': () => FLOWS.map((f,k) => ['luong:'+f.id, `3.${k+1}. ${f.title}`]),
+  'du-lieu': STORY_TABS
+ };
+ const DEF = {'luong':'f-key','du-lieu':'map'};
+ const route = () => {
+  let h = decodeURIComponent(location.hash.slice(1)) || 'tom-tat';
+  let [p, sub] = h.split(':');
+  if (!['tom-tat','so-do','luong','du-lieu'].includes(p)){
+   // old-style anchors (e.g. #f-map, #overview) -> map to a page
+   const el = document.getElementById(p);
+   const host = el && el.closest('[data-page]');
+   if (FLOWS.some(f => f.id === p)) { sub = p; p = 'luong'; }
+   else if (host) { p = host.dataset.page; }
+   else p = 'tom-tat';
+  }
+  if (!sub && DEF[p]) sub = DEF[p];
+  stopPlay();
+  document.querySelectorAll('[data-page]').forEach(el => {
+   const okP = el.dataset.page === p;
+   const okF = !el.dataset.flow || el.dataset.flow === sub;
+   el.hidden = !(okP && okF);
+  });
+  document.querySelectorAll('#flows > section').forEach(s => s.hidden = !(p === 'luong' && s.id === sub));
+  document.querySelectorAll('#stories > .story').forEach(s => s.hidden = !(p === 'du-lieu' && s.dataset.story === sub));
+  document.querySelectorAll('#nav .wrap:first-child a').forEach(a => a.classList.toggle('on', a.dataset.p === p));
+  const sn = document.getElementById('subnav');
+  sn.innerHTML = SUBS[p] ? SUBS[p]().map(([id,t]) => `<a href="#${id}" class="${id === p+':'+sub ? 'on' : ''}">${t}</a>`).join('') : '';
+  window.scrollTo(0,0);
+  requestAnimationFrame(drawArrows);
+ };
+ window.addEventListener('hashchange', route);
+ route();
+}
+function setupMode(){
+ document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
+  document.body.classList.remove('mode-user','mode-it');
+  if (b.dataset.m !== 'both') document.body.classList.add('mode-'+b.dataset.m);
+  drawArrows(); }));
+}
+
+renderOverview(); renderFlows(); renderStories(); renderTables(); setupMode(); renderNav();
+drawArrows();
+window.addEventListener('resize', drawArrows);
+window.addEventListener('load', drawArrows);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArrows);
+</script>
+</body>
+</html>
